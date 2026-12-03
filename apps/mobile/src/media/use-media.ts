@@ -579,12 +579,27 @@ export function useMedia(socket: SocketClient | null) {
         throw new Error(SUPERSEDED);
       }
 
-      const consumer = await transport.consume({
-        id: params.consumerId,
-        producerId: params.producerId,
-        kind: params.kind,
-        rtpParameters: params.rtpParameters,
-      });
+      let consumer: types.Consumer;
+      try {
+        consumer = await transport.consume({
+          id: params.consumerId,
+          producerId: params.producerId,
+          kind: params.kind,
+          rtpParameters: params.rtpParameters,
+        });
+      } catch (cause) {
+        // The transport can also close while the native negotiation is running, which
+        // fails it with that same error.
+        if (
+          session.current !== active ||
+          active.transports.recv !== transport ||
+          transport.closed ||
+          !stillWanted()
+        ) {
+          throw new Error(SUPERSEDED);
+        }
+        throw cause;
+      }
 
       // The same race, one await later: a consumer adopted onto a discarded transport is
       // one nothing will close.
