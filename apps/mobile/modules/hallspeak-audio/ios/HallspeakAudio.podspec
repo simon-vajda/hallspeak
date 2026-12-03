@@ -10,9 +10,8 @@ Pod::Spec.new do |s|
   s.static_framework = true
 
   s.dependency 'ExpoModulesCore'
-  # The WebRTC framework itself, and the same build react-native-webrtc links: the session
-  # this module configures is libwebrtc's own RTCAudioSession, not a second AVAudioSession
-  # beside it.
+  # The same WebRTC build react-native-webrtc links: PlaybackAudioDevice implements its
+  # RTCAudioDevice protocol and is handed to that library's peer connection factory.
   s.dependency 'JitsiWebRTC', '~> 124.0.0'
 
   s.pod_target_xcconfig = {
@@ -20,4 +19,5 @@ Pod::Spec.new do |s|
   }
 
   s.source_files = "**/*.{h,m,mm,swift,hpp,cpp}"
+  s.resource_bundles = { 'HallspeakAudioArtwork' => ['Artwork/*.png'] }
 end
