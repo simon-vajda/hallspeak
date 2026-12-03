@@ -6,6 +6,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -109,6 +111,7 @@ class ListeningService : Service() {
         .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
         .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, subtitle)
         .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, DURATION_UNKNOWN)
+        .putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, artwork)
         .build()
     )
 
@@ -157,6 +160,7 @@ class ListeningService : Service() {
       // screen has to say which app is holding their audio.
       .setContentText(subtitle.ifBlank { label })
       .setSubText(label)
+      .setLargeIcon(artwork)
       // Reopens the app where the guest left it, which is the channel they are listening to.
       .setContentIntent(reopen())
       .setOngoing(true)
@@ -169,6 +173,13 @@ class ListeningService : Service() {
           .setShowActionsInCompactView(0)
       )
       .build()
+  }
+
+  /** Decoded once: the notification is rebuilt on every play and pause. */
+  private val artwork: Bitmap? by lazy {
+    BitmapFactory.decodeResource(resources, R.drawable.hallspeak_now_playing)?.let {
+      Bitmap.createScaledBitmap(it, ARTWORK_PX, ARTWORK_PX, true)
+    }
   }
 
   private fun reopen(): PendingIntent? {
@@ -198,6 +209,9 @@ class ListeningService : Service() {
 
     /** MediaSession reads a negative duration as unknown, which is what withholds the bar. */
     private const val DURATION_UNKNOWN = -1L
+
+    /** Sharp in the expanded media player, and small enough to cross to the system cheaply. */
+    private const val ARTWORK_PX = 720
 
     /**
      * What the controls should say, held here rather than on the instance: the module sets

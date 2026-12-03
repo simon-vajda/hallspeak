@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { eventQueryOptions } from '@/api/queries';
 import { ActionButton } from '@/components/action-button';
 import { ChannelRow } from '@/components/channel-row';
@@ -30,6 +31,7 @@ import { type } from '@/theme/typography';
 
 export default function EventScreen() {
   const colors = useColors();
+  const { bottom } = useSafeAreaInsets();
   const router = useRouter();
   const params = useLocalSearchParams<{ host: string; pin: string }>();
   const route = readEventParams(params.host, params.pin);
@@ -122,7 +124,7 @@ export default function EventScreen() {
         }
       />
       <ScrollView
-        contentContainerStyle={eventLayout.content}
+        contentContainerStyle={[eventLayout.content, { paddingBottom: bottom + 44 }]}
         contentInsetAdjustmentBehavior="never"
       >
         {event === undefined ? (

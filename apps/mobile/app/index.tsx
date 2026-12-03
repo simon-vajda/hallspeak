@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionButton } from '@/components/action-button';
 import { AppearanceButton } from '@/components/appearance-button';
 import { HistoryRow } from '@/components/history-row';
@@ -24,6 +24,7 @@ const IOS = Platform.OS === 'ios';
 
 export default function HomeScreen() {
   const colors = useColors();
+  const { bottom } = useSafeAreaInsets();
   const surfaces = useSurfaces();
   const router = useRouter();
   // Read synchronously on the first render: kv-store supports it, so pinned rows paint on the
@@ -127,7 +128,7 @@ export default function HomeScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]} edges={['top']}>
       <ScreenGlow variant="home" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottom + 44 }]}>
         <View style={styles.header}>
           <View style={styles.brandRow}>
             <LogoLockup />
@@ -187,7 +188,6 @@ const styles = StyleSheet.create({
     ...column,
     flexGrow: 1,
     paddingHorizontal: spacing.gutter,
-    paddingBottom: 44,
     gap: 26,
   },
   footer: { marginTop: 'auto' },

@@ -2,15 +2,13 @@ import AVFoundation
 import ExpoModulesCore
 import Network
 import MediaPlayer
-import WebRTC
 
 /**
  Owns the listening session on iOS.
 
- libwebrtc's `RTCAudioSession` fights any other library that sets a category, so this module
- is the one owner: `expo-audio` is deliberately not installed. The session is also activated
- explicitly rather than left to auto-activation on track arrival, which has a long history of
- producing a live track with no sound on a receive-only connection.
+ The session is ordinary media playback, because libwebrtc plays through `PlaybackAudioDevice`
+ rather than its own call-style audio unit. This module is its one owner: `expo-audio` is
+ deliberately not installed, and nothing else may set a category.
  */
 struct NowPlayingInfo: Record {
   @Field var title: String = ""
@@ -39,26 +37,17 @@ public class HallspeakAudioModule: Module {
       "onNetworkChange"
     )
 
-    // Before any peer connection exists: libwebrtc reads this configuration when it builds
-    // its audio unit, and a configuration set afterwards is a configuration it has already
-    // ignored.
     OnCreate {
-      let configuration = RTCAudioSessionConfiguration.webRTC()
-      // playAndRecord, not playback, even though nothing here records: libwebrtc plays
-      // through a voice-processing audio unit, and that unit cannot start under a
-      // playback-only category — measured as AUIOClient_StartIO failing with -66637 and a
-      // live track that makes no sound.
-      //
-      // What is changed off libwebrtc's default is the mode and the options: the default
-      // voice-chat mode applies call processing to interpreted speech and routes to the
-      // earpiece, so the mode drops to default and .defaultToSpeaker moves it to the
-      // speaker. Bluetooth is A2DP only — allowing HFP as well would drag a headset back
-      // down to call quality.
-      configuration.category = AVAudioSession.Category.playAndRecord.rawValue
-      configuration.mode = AVAudioSession.Mode.default.rawValue
-      configuration.categoryOptions = [.defaultToSpeaker, .allowBluetoothA2DP, .allowAirPlay]
-      RTCAudioSessionConfiguration.setWebRTC(configuration)
+      // libwebrtc plays through PlaybackAudioDevice, an output-only RemoteIO unit, so the
+      // session is ordinary media playback: Bluetooth, AirPlay and no microphone.
+      try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
 
+      NotificationCenter.default.addObserver(
+        self,
+        selector: #selector(self.interrupted),
+        name: AVAudioSession.interruptionNotification,
+        object: nil
+      )
       NotificationCenter.default.addObserver(
         self,
         selector: #selector(self.routeChanged),
@@ -112,6 +101,9 @@ public class HallspeakAudioModule: Module {
         MPNowPlayingInfoPropertyPlaybackRate: self.playing ? 1.0 : 0.0,
       ]
       nowPlaying[MPMediaItemPropertyPlaybackDuration] = 0.0
+      if let artwork = Self.artwork {
+        nowPlaying[MPMediaItemPropertyArtwork] = artwork
+      }
       MPNowPlayingInfoCenter.default().nowPlayingInfo = nowPlaying
     }
 
@@ -123,6 +115,11 @@ public class HallspeakAudioModule: Module {
 
     AsyncFunction("setPlaybackState") { (playing: Bool) in
       self.playing = playing
+      if playing && self.active {
+        // Another app may have taken the session since; playing again takes it back.
+        try? AVAudioSession.sharedInstance().setActive(true)
+        PlaybackAudioDevice.shared.resume()
+      }
       MPNowPlayingInfoCenter.default().playbackState = playing ? .playing : .paused
 
       if var nowPlaying = MPNowPlayingInfoCenter.default().nowPlayingInfo {
@@ -145,15 +142,14 @@ public class HallspeakAudioModule: Module {
       return
     }
 
-    let session = RTCAudioSession.sharedInstance()
-    session.lockForConfiguration()
-    defer { session.unlockForConfiguration() }
+    let session = AVAudioSession.sharedInstance()
 
     if active {
-      try session.setConfiguration(RTCAudioSessionConfiguration.webRTC(), active: true)
+      try session.setCategory(.playback, mode: .default)
+      try session.setActive(true)
       startTicking()
     } else {
-      try session.setActive(false)
+      try session.setActive(false, options: .notifyOthersOnDeactivation)
       stopTicking()
     }
 
@@ -259,6 +255,32 @@ public class HallspeakAudioModule: Module {
   }
 
 
+  /**
+   An interruption is reported the way Android reports a loss of audio focus: as the same pause
+   the lock screen sends, so the screen shows Play rather than a Pause over silence. Only an
+   interruption iOS marks as resumable (a call ending) resumes by itself.
+   */
+  @objc private func interrupted(_ notification: Notification) {
+    guard
+      let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+      let type = AVAudioSession.InterruptionType(rawValue: raw)
+    else {
+      return
+    }
+
+    switch type {
+    case .began:
+      sendEvent("onRemotePause")
+    case .ended:
+      let options = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+      if AVAudioSession.InterruptionOptions(rawValue: options).contains(.shouldResume) {
+        sendEvent("onRemotePlay")
+      }
+    @unknown default:
+      break
+    }
+  }
+
   @objc private func routeChanged(_ notification: Notification) {
     sendEvent("onRouteChange", ["name": Self.routeName() as Any])
   }
@@ -283,6 +305,18 @@ public class HallspeakAudioModule: Module {
   private static func routeName() -> String? {
     AVAudioSession.sharedInstance().currentRoute.outputs.first?.portName
   }
+
+  private static let artwork: MPMediaItemArtwork? = {
+    guard
+      let url = Bundle(for: HallspeakAudioModule.self)
+        .url(forResource: "HallspeakAudioArtwork", withExtension: "bundle"),
+      let image = Bundle(url: url)
+        .flatMap({ UIImage(named: "now-playing", in: $0, compatibleWith: nil) })
+    else {
+      return nil
+    }
+    return MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+  }()
 
   /// Often enough that a dropped link recovers within a sentence, rare enough to ignore.
   private static let tickInterval: TimeInterval = 2
