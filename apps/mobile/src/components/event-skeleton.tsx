@@ -20,7 +20,6 @@ export const eventLayout = StyleSheet.create({
     ...column,
     paddingHorizontal: IOS ? 20 : 24,
     paddingTop: IOS ? 18 : 12,
-    paddingBottom: 44,
   },
   header: { gap: 12 },
   hostChip: {
