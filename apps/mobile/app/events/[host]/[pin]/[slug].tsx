@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { channelQueryOptions } from '@/api/queries';
 import { systemControls } from '@/audio/now-playing';
 import { useNowPlaying } from '@/audio/use-now-playing';
@@ -35,9 +36,14 @@ import { radius, spacing } from '@/theme/tokens';
 import { type } from '@/theme/typography';
 
 const IOS = Platform.OS === 'ios';
+// The stage reserves this much above the report pill so the centred target never sits behind it.
+const THUMB_CLEARANCE = 62;
 
 export default function ChannelScreen() {
   const colors = useColors();
+  const insets = useSafeAreaInsets();
+  // Android draws behind the navigation bar, whose height depends on the navigation mode.
+  const thumbBottom = IOS ? Math.max(insets.bottom, 34) : insets.bottom + 12;
   const surfaces = useSurfaces();
   const router = useRouter();
   const params = useLocalSearchParams<{ host: string; pin: string; slug: string }>();
@@ -157,7 +163,10 @@ export default function ChannelScreen() {
       />
       {/* The stage takes the height the screen has: the target sits in the middle of it,
           and the report action stays at the thumb line however tall the phone is. */}
-      <ScrollView contentContainerStyle={styles.stage} contentInsetAdjustmentBehavior="never">
+      <ScrollView
+        contentContainerStyle={[styles.stage, { paddingBottom: thumbBottom + THUMB_CLEARANCE }]}
+        contentInsetAdjustmentBehavior="never"
+      >
         {/* Before the channel is read, the slot is the one line a screen reader hears for the
             loading screen; the placeholders inside it and below are hidden from it. */}
         <View
@@ -230,7 +239,7 @@ export default function ChannelScreen() {
         ) : null}
       </ScrollView>
 
-      <View style={styles.thumbLine}>
+      <View style={[styles.thumbLine, { bottom: thumbBottom }]}>
         {/* Intent makes reporting available, including while the consumer is opening or
             the interpreter is briefly reconnecting. Matches the web's hasRequestedAudio. */}
         {listener.listening ? (
@@ -267,7 +276,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 22,
     paddingHorizontal: 32,
-    paddingBottom: 96,
   },
   centred: { textAlign: 'center' },
   badgeSlot: { minHeight: 34, justifyContent: 'center' },
@@ -278,7 +286,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: IOS ? 34 : 20,
     paddingHorizontal: spacing.gutter,
     flexDirection: 'row',
     alignItems: 'center',

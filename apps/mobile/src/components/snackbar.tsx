@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/theme/provider';
 import { radius, spacing } from '@/theme/tokens';
 import { type } from '@/theme/typography';
@@ -23,6 +24,7 @@ export function Snackbar({
   onDismiss: () => void;
 }) {
   const colors = useColors();
+  const { bottom } = useSafeAreaInsets();
 
   useEffect(() => {
     const timer = setTimeout(onDismiss, SNACKBAR_MS);
@@ -31,7 +33,7 @@ export function Snackbar({
   }, [onDismiss]);
 
   return (
-    <View style={[styles.bar, { backgroundColor: colors.foreground }]}>
+    <View style={[styles.bar, { bottom: bottom + 24, backgroundColor: colors.foreground }]}>
       <Text numberOfLines={1} style={[type.body, styles.message, { color: colors.background }]}>
         {message}
       </Text>
@@ -47,7 +49,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: spacing.overlay,
     right: spacing.overlay,
-    bottom: 24,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 16,
