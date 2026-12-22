@@ -56,9 +56,9 @@ export const AUDIO_PREFERENCES_STORAGE_KEY = 'hallspeak-audio-preferences';
  */
 export const DEFAULT_AUDIO_PREFERENCES: AudioPreferences = {
   noiseSuppression: true,
-  autoGain: false,
+  autoGain: true,
   echoCancellation: false,
-  gain: 68,
+  gain: 50,
 };
 
 /**
