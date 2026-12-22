@@ -16,7 +16,7 @@ There is one authenticated Admin. Events own Channels; an Event PIN grants liste
 
 ## Status
 
-Implemented: workspace, contract, API, SQLite persistence, validated Socket.IO transport, authenticated admin, design-complete web screens, end-to-end mediasoup audio, and a working Expo listener (`apps/mobile`) with lock-screen media controls, built on EAS and submitted to TestFlight and Play's closed track when a mobile release is published. Two interpreters sharing a channel swap through a negotiated handover, not a takeover.
+Implemented: workspace, contract, API, SQLite persistence, validated Socket.IO transport, authenticated admin, design-complete web screens, end-to-end mediasoup audio, and a working Expo listener (`apps/mobile`) with lock-screen media controls, built on EAS and submitted to TestFlight and Play's closed track when a mobile release is published. Two interpreters sharing a channel swap through a negotiated handover, not a takeover. The event page prints a poster, a sign and cards as PDFs made in the browser.
 
 Not built: the **mobile speaker studio** — the next mobile work. Deferred with reasons: moving `apps/mobile/src/media/{transport,device,diagnostics}.ts` into `packages/client-core` (wait for a second mediasoup shell to shape the seam); an app-drawn output device list (neither platform offers one); replacing the web silent-WAV carrier; app icon, splash and store metadata; releasing to the App Store or Play production, which stays a manual step in each store console.
 
@@ -24,7 +24,7 @@ Deferred from the rename to Hallspeak: standing up `open.hallspeak.app` with its
 
 Non-blocking follow-ups: automated `/data` backup and a pre-flight "someone is waiting" signal. That signal needs channel-room membership and a new concept — do not relax the meaning of `Listening`, because a guest waiting on an offline Channel allocates nothing server-side.
 
-Settings storage: mobile appearance is device-local (see mobile file); storage for other settings is undecided. Record further decisions here.
+Settings storage: mobile appearance is device-local (see mobile file); the wording of venue prints is browser-local (see web file); storage for other settings is undecided. Record further decisions here.
 
 ## Layout
 
