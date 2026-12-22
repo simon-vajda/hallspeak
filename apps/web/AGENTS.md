@@ -4,13 +4,14 @@ Rules local to the web app. Repo-wide rules, the socket protocol, media recovery
 
 ## Structure
 
-- Vite 8 + React 19 SPA, TanStack Router with file-based routing: a file under `src/routes/` is a route. Nest routes as directories (`routes/admin/events/$id.tsx`); a directory's layout is its `route.tsx`. `routeTree.gen.ts` is generated, committed and excluded from Biome.
+- Vite 8 + React 19 SPA, TanStack Router with file-based routing: a file under `src/routes/` is a route. Nest routes as directories (`routes/admin/_shell/events/$id.tsx`); a directory's layout is its `route.tsx`. `routeTree.gen.ts` is generated, committed and excluded from Biome.
 - `tsconfig.json` must not declare `baseUrl`.
 - `src/api` is web-only (same-origin base path, credentials); mobile shares its shape, not the module.
 - `src/lib/socket.ts` exports `connectSocket(auth)`, not a singleton: the handshake carries the event PIN, so one socket per page.
-- Components are filed by flow: `components/guest`, `speaker`, `admin`, `auth`. Anything used by more than one flow lives at `components/` root (`logo-lockup.tsx`, `PlayTarget`, `LevelMeter`, `LiveDot`, `LiveBadge`, `AppHeader`, `ConnectionLine`, `ConfirmDialog`, `MICRO_LABEL`, `Pin`, `ResponsiveSurface`, `EventShareCard`, `ShareEventDialog`, `CopyButton`, `ThemeMenuItem`). The second flow needing a component moves it to root rather than importing across. None of it is a `packages/client-core` candidate.
+- `routes/admin/route.tsx` is the session guard alone. Header, width limit and version footer are the pathless `routes/admin/_shell.tsx`; an admin page goes under `_shell/` unless it fills the window, as the print editor does.
+- Components are filed by flow: `components/guest`, `speaker`, `admin`, `auth`, `print`. Anything used by more than one flow lives at `components/` root (`logo-lockup.tsx`, `PlayTarget`, `LevelMeter`, `LiveDot`, `LiveBadge`, `AppHeader`, `ConnectionLine`, `ConfirmDialog`, `MICRO_LABEL`, `Pin`, `ResponsiveSurface`, `EventShareCard`, `ShareEventDialog`, `CopyButton`, `ThemeMenuItem`). The second flow needing a component moves it to root rather than importing across. None of it is a `packages/client-core` candidate. `print` is the admin flow's own subfolder, so it and `admin` import from each other.
 - One non-trivial product component per `.tsx` file (screens, stateful forms, mutation owners, reusable views), even with one importer. Small private render helpers and small compound families may stay together. No feature barrel files.
-- Tests are pure-helper only: `vitest.config.ts` sets the `@` alias and nothing else, no jsdom, not reusing `vite.config.ts`. A test that needs rendering is a reason to reconsider the test.
+- Tests are pure-helper only: `vitest.config.ts` sets the `@` alias and nothing else, no jsdom, not reusing `vite.config.ts`. A test that needs rendering is a reason to reconsider the test. The one exception is `src/lib/print/pdf-engine.contract.test.ts`, which renders PDFs in Node because it guards a library's undocumented output.
 
 ## shadcn (`src/components/ui`)
 
@@ -21,6 +22,7 @@ Rules local to the web app. Repo-wide rules, the socket protocol, media recovery
   - `button.tsx`: `pill` size (`h-12 rounded-full px-6 text-base font-semibold`); action sizes `action`, `action-sm`, `icon-action`; `destructive-solid` variant (confirming half of a destructive dialog; `destructive` is the row-action tint). Shadcn's own `text-[0.8rem]` on `sm` stays.
   - `switch.tsx`: checks to `foreground`; `tone` prop opts into `primary`; `lg` size (46×27, 21px thumb, padding and checked offset written out).
   - `input.tsx`: `shape` variant defaulting to `pill`.
+  - `textarea.tsx`: `rounded-md bg-secondary px-4 leading-normal` instead of the outlined `rounded-lg` box.
   - `dialog.tsx`: `DialogContent` defaults to `rounded-lg p-panel`, no gap; `DialogTitle` to `text-title`; `DialogDescription` to `text-note`.
   - `badge.tsx`: `size` variant holding the chip geometry.
   - `select.tsx` trigger and `slider.tsx` thumb: `cursor-pointer`.
@@ -107,3 +109,14 @@ Web-only; not a `packages/client-core` candidate.
 - A failed or pending poll withholds: `useAdminLive` carries `known: false`, screens print an em dash with visually-hidden `Status unknown`. Screens still load with media down.
 - Live-aware warnings (`lib/admin-live-warning.ts`): the four destructive dialogs add a line only when the target is on air; enable switches confirm only on the way off; a withheld poll warns about nothing.
 - The events table is CSS-grid rows, not `<table>`. Creating an event lands on its detail page.
+
+## Venue prints (`src/lib/print`, `src/components/print`)
+
+- The PDF is generated in the browser and the preview is that same file drawn on a canvas; never add an HTML copy of a template. `lib/print/pdf-engine.tsx` and `lib/print/draw-page.ts` are only ever imported dynamically: they bring the renderer, the print fonts and pdf.js, which no other screen may load.
+- `@react-pdf/renderer` is pinned exactly, because click-to-edit reads its internal layout tree in `lib/print/layout-positions.ts` and nowhere else. Before changing the version, read `docs/solutions/architecture-patterns/keep-an-undocumented-library-structure-behind-one-adapter.md`.
+- `lib/print/fit.ts` decides every size, line break and cut from the print fonts' own widths, and templates print those lines as they are. A new text goes in `texts.ts` and `boxes.ts`, never straight into a template. The field warnings and the footer count read the same result.
+- Every line goes through `PrintedLine`: a box sized to its text loses the whole line to a rounding error.
+- Fonts are static WOFF, one family per subset, Space Grotesk before Noto Sans (`lib/print/fonts.ts`). A character neither has is reported on its field. Arabic, Hebrew, Chinese, Japanese, Korean and Indic scripts are not covered.
+- Print colours are fixed in `lib/print/palette.ts`, independent of the theme; the logo's own are in `print-logo.tsx`, redrawn as plain gradients because the renderer cannot blend.
+- Reworded texts persist under `hallspeak-print-wording`, as differences from the defaults: one general set, and one per channel name for an event whose only enabled channel it is. Event name, description and languages are never stored. Which set applies follows the event, never the languages edited for one printout.
+- The QR code, PIN and address are not editable, and the PIN is never part of an editable text.

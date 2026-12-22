@@ -109,7 +109,7 @@ export function EventForm({
             rows={3}
             placeholder="Morning gathering, main hall."
             aria-invalid={errors.description ? true : undefined}
-            className="min-h-19 rounded-md bg-secondary px-4 py-3 leading-normal"
+            className="min-h-19 py-3"
             {...register('description')}
           />
           <FieldError errors={[errors.description]} />

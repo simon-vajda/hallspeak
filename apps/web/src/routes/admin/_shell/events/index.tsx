@@ -14,7 +14,7 @@ import { ADMIN_EVENT_TABLE_COLUMNS, summariseAdminEvents } from '@/lib/admin-eve
 import { eventsListQueryOptions, useAdminLive } from '@/lib/admin-queries';
 import { cn } from '@/lib/utils';
 
-export const Route = createFileRoute('/admin/events/')({
+export const Route = createFileRoute('/admin/_shell/events/')({
   loader: ({ context }) => context.queryClient.ensureQueryData(eventsListQueryOptions()),
   pendingComponent: EventsSkeleton,
   errorComponent: EventsRouteError,

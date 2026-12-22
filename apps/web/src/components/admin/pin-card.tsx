@@ -15,7 +15,7 @@ export function PinCard({ event }: { event: Pick<AdminEventDetail, 'id' | 'pin' 
       <EventShareCard pin={event.pin} />
 
       <p className="mt-3 text-meta leading-normal text-muted-foreground">
-        Regenerating the PIN invalidates every printed card.
+        Regenerating the PIN invalidates every printed poster and card.
       </p>
 
       <Button
