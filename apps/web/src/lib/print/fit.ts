@@ -35,7 +35,7 @@ export type FittedLanguages = {
   size: number;
   height: number;
   gap: number;
-  rows: string[][];
+  rows: { name: string; width: number }[][];
   /** The last language printed in full before the list was cut. */
   stopsAt: string | null;
   /** A single name was too wide for the page and lost its end. */
@@ -75,7 +75,7 @@ function clean(text: string): string {
     .normalize('NFC')
     .replace(/\r\n?/g, '\n')
     .replace(/\t/g, ' ')
-    .replace(/(?!\n)[\p{Cc}\p{Cf}\u{fe00}-\u{fe0f}]/gu, '')
+    .replace(/(?!\n)(?:[\p{Cc}\p{Cf}]|[\u{fe00}-\u{fe0f}])/gu, '')
     .trim();
 }
 
@@ -206,23 +206,28 @@ function chipWidth(name: string, size: number, metrics: PrintMetrics) {
   return (metrics.width(name, 600) + name.length * CHIP.tracking + 2 * CHIP.paddingX) * size;
 }
 
-function chipRows(names: string[], size: number, width: number, metrics: PrintMetrics) {
-  const rows: string[][] = [[]];
+function chipRows(
+  names: string[],
+  size: number,
+  width: number,
+  metrics: PrintMetrics,
+): FittedLanguages['rows'] {
+  const rows: FittedLanguages['rows'] = [[]];
   let x = (CHIP.icon + CHIP.iconMargin) * size;
   for (const name of names) {
-    const chip = chipWidth(name, size, metrics);
-    if (x + CHIP.gap * size + chip > width * USABLE_WIDTH) {
-      rows.push([name]);
-      x = chip;
+    const chip = { name, width: chipWidth(name, size, metrics) };
+    if (x + CHIP.gap * size + chip.width > width * USABLE_WIDTH) {
+      rows.push([chip]);
+      x = chip.width;
     } else {
-      rows.at(-1)?.push(name);
-      x += CHIP.gap * size + chip;
+      rows.at(-1)?.push(chip);
+      x += CHIP.gap * size + chip.width;
     }
   }
   return rows;
 }
 
-function rowsHeight(rows: string[][], size: number) {
+function rowsHeight(rows: unknown[], size: number) {
   return (rows.length * CHIP_HEIGHT + (rows.length - 1) * CHIP.gap) * size;
 }
 

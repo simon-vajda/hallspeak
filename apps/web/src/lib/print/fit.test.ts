@@ -15,7 +15,7 @@ const TEXTS = originalTexts({
   channels: ['English', 'Deutsch', 'Español'].map((name) => ({ name, enabled: true })),
 });
 
-function fit(template: (typeof PRINT_TEMPLATES)[number], changes: Partial<PrintTexts> = {}) {
+function pageOf(template: (typeof PRINT_TEMPLATES)[number], changes: Partial<PrintTexts> = {}) {
   return fitPage(template, { ...TEXTS, ...changes }, 'listen.example.org', METRICS);
 }
 
@@ -39,42 +39,46 @@ describe('fitPage', () => {
   it('prints a short headline at its largest size, and larger for one language', () => {
     const headline = 'Listen\nin English';
 
-    expect(fit('poster', { headline }).texts.headline?.size).toBe(104);
-    expect(fit('poster', { headline, languages: ['English'] }).texts.headline?.size).toBe(128);
-    expect(fit('poster', { headline, languages: [] }).texts.headline?.size).toBe(104);
+    expect(pageOf('poster', { headline }).texts.headline?.size).toBe(104);
+    expect(pageOf('poster', { headline, languages: ['English'] }).texts.headline?.size).toBe(128);
+    expect(pageOf('poster', { headline, languages: [] }).texts.headline?.size).toBe(104);
   });
 
   it('lists languages only from two up, with the icon beside the subheading for one', () => {
-    expect(fit('poster').languages?.rows.flat()).toEqual(['English', 'Deutsch', 'Español']);
-    expect(fit('poster').texts.subheading?.icon).toBeNull();
+    expect(
+      pageOf('poster')
+        .languages?.rows.flat()
+        .map(({ name }) => name),
+    ).toEqual(['English', 'Deutsch', 'Español']);
+    expect(pageOf('poster').texts.subheading?.icon).toBeNull();
 
-    const single = fit('poster', { languages: [' English ', ''] });
+    const single = pageOf('poster', { languages: [' English ', ''] });
     expect(single.languages).toBeNull();
     expect(single.texts.subheading?.icon).not.toBeNull();
 
-    const none = fit('poster', { languages: [] });
+    const none = pageOf('poster', { languages: [] });
     expect(none.languages).toBeNull();
     expect(none.texts.subheading?.icon).toBeNull();
   });
 
   it('keeps typed line breaks on a sheet and drops them on a card', () => {
-    expect(printed(fit('poster'), 'headline')).toEqual(['Listen in', 'your language']);
-    expect(printed(fit('cards'), 'headline').join(' ')).toBe('Listen in your language');
+    expect(printed(pageOf('poster'), 'headline')).toEqual(['Listen in', 'your language']);
+    expect(printed(pageOf('cards'), 'headline').join(' ')).toBe('Listen in your language');
   });
 
   it('shrinks the neighbours of a long text along with it', () => {
-    const page = fit('poster', {
+    const page = pageOf('poster', {
       eventName: words(30),
       description: words(40),
       headline: words(20),
     });
 
     expect(page.texts.headline?.size).toBeLessThan(104);
-    expect(page.texts.subheading?.size).toBeLessThan(fit('poster').texts.subheading?.size ?? 0);
+    expect(page.texts.subheading?.size).toBeLessThan(pageOf('poster').texts.subheading?.size ?? 0);
   });
 
   it('cuts a text that does not fit at its smallest size and says where', () => {
-    const page = fit('poster', { description: words(300) });
+    const page = pageOf('poster', { description: words(300) });
     const description = page.texts.description;
 
     expect(description?.size).toBe(14);
@@ -86,7 +90,7 @@ describe('fitPage', () => {
   });
 
   it('gives an empty text no room at all', () => {
-    const page = fit('poster', { eventName: ' ', description: '' });
+    const page = pageOf('poster', { eventName: ' ', description: '' });
 
     expect(page.texts.eventName).toBeUndefined();
     expect(page.texts.description).toBeUndefined();
@@ -94,7 +98,7 @@ describe('fitPage', () => {
   });
 
   it('breaks a word wider than its box instead of letting it run out', () => {
-    const page = fit('cards', { cardApp: 'x'.repeat(60) });
+    const page = pageOf('cards', { cardApp: 'x'.repeat(60) });
     const box = page.texts.cardApp?.box;
 
     expect(printed(page, 'cardApp').length).toBeGreaterThan(1);
@@ -108,7 +112,7 @@ describe('fitPage', () => {
 
   it('balances the lines of a centred text without adding one', () => {
     const [first = '', second = ''] = printed(
-      fit('sign', { scanTitle: 'Scan the code right here to listen' }),
+      pageOf('sign', { scanTitle: 'Scan the code right here to listen' }),
       'scanTitle',
     );
 
@@ -116,15 +120,15 @@ describe('fitPage', () => {
   });
 
   it('fills in the address', () => {
-    expect(printed(fit('sign'), 'addressLine').join(' ')).toBe(
+    expect(printed(pageOf('sign'), 'addressLine').join(' ')).toBe(
       'Or open listen.example.org and enter the PIN',
     );
   });
 
   it('ends a list with too many languages in an ellipsis and names the last one kept', () => {
     const languages = Array.from({ length: 60 }, (_, i) => `Language ${i}`);
-    const page = fit('cards', { languages });
-    const names = page.languages?.rows.flat() ?? [];
+    const page = pageOf('cards', { languages });
+    const names = page.languages?.rows.flat().map(({ name }) => name) ?? [];
 
     expect(names.at(-1)).toBe('…');
     expect(page.languages?.stopsAt).toBe(names.at(-2));
@@ -132,15 +136,15 @@ describe('fitPage', () => {
   });
 
   it('shortens a single language name wider than the page', () => {
-    const page = fit('cards', { languages: ['English', 'n'.repeat(120)] });
+    const page = pageOf('cards', { languages: ['English', 'n'.repeat(120)] });
 
     expect(page.languages?.shortened).toBe(true);
     expect(page.languages?.stopsAt).toBeNull();
-    expect(page.languages?.rows.flat().at(-1)).toMatch(/^n+…$/);
+    expect(page.languages?.rows.flat().at(-1)?.name).toMatch(/^n+…$/);
   });
 
   it('reports characters the fonts lack, on the field that has them', () => {
-    const page = fit('poster', { headline: 'استمع', languages: ['English', 'عربي'] });
+    const page = pageOf('poster', { headline: 'استمع', languages: ['English', 'عربي'] });
 
     expect(page.missing.headline).toContain('س');
     expect(page.missing.languages).toContain('ع');
@@ -156,7 +160,7 @@ describe('fitPage', () => {
     ) as PrintTexts;
 
     for (const changes of [{}, long, { ...long, languages: ['English'] }]) {
-      const page = fit(template, changes);
+      const page = pageOf(template, changes);
       for (const stack of STACKS[template]) {
         expect(stackHeight(page, stack)).toBeLessThanOrEqual(stack.available);
       }
