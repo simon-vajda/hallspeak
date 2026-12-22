@@ -151,7 +151,8 @@ emergency.
 ## Assumptions
 
 - Server `0.4.0` is the initial canonical server version; adopting it forced no release.
-- Server `1.0` is published and tested before the first public mobile store release. Internal
-  mobile builds may target server `0.x`; TestFlight and Play closed-testing builds count as
-  internal.
+- The first public mobile store release is `0.7.6`, while the server is still on `0.x`.
+  Mobile releases that list only server major `0` in `SUPPORTED_SERVER_MAJORS` refuse a
+  `1.x` server, so a mobile release that also accepts major `1` must be live in the stores
+  before server `1.0` is published.
 - Shared workspace packages stay internal source and never receive release versions.
