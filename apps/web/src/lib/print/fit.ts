@@ -18,7 +18,7 @@ export type PrintMetrics = {
   missing: (text: string) => string[];
 };
 
-export type FittedLine = { text: string; ascent: number };
+type FittedLine = { text: string; ascent: number };
 
 export type FittedText = {
   box: TextBox;

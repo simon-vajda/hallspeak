@@ -33,7 +33,7 @@ export type LanguagesBox = {
 };
 
 /** Texts that share a height: a long one takes room from its neighbours before it is cut. */
-export type Stack = { available: number; boxes: (TextBox | LanguagesBox)[] };
+type Stack = { available: number; boxes: (TextBox | LanguagesBox)[] };
 
 /** The PIN's line on a card. It is not part of any text, so no wording can push it out. */
 export const CARD_PIN_HEIGHT = 22;

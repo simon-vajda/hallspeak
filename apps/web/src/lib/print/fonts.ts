@@ -8,7 +8,7 @@ const FAMILIES = [
   },
 ] as const;
 
-export const PRINT_FONT_WEIGHTS = [400, 500, 600] as const;
+const PRINT_FONT_WEIGHTS = [400, 500, 600] as const;
 
 export type PrintFontWeight = (typeof PRINT_FONT_WEIGHTS)[number];
 

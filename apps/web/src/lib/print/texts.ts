@@ -17,7 +17,7 @@ export const WORDING_FIELDS = [
 
 export type WordingField = (typeof WORDING_FIELDS)[number];
 
-export type EventTextField = 'eventName' | 'description';
+type EventTextField = 'eventName' | 'description';
 
 export type TextField = WordingField | EventTextField;
 
@@ -97,7 +97,7 @@ export function wordingChannel(event: PrintableEvent): string | null {
   return enabled.length === 1 ? (enabled[0]?.name ?? null) : null;
 }
 
-export function defaultWording(channel: string | null): Wording {
+function defaultWording(channel: string | null): Wording {
   if (channel === null) {
     return GENERAL_WORDING;
   }
