@@ -1,14 +1,8 @@
 import { drawQr } from '@hallspeak/client-core/qr';
-import { Image, Path, Svg, View } from '@react-pdf/renderer';
-import logoMark from '@/assets/print/logo-mark.png?inline';
+import { Path, Svg, View } from '@react-pdf/renderer';
+import { PrintLogo } from '@/components/print/print-logo';
 import { PRINT_PALETTE } from '@/lib/print/palette';
 import { px } from '@/lib/print/units';
-
-const LOGO_ASPECT = 421 / 640;
-
-export function PrintLogo({ height }: { height: number }) {
-  return <Image src={logoMark} style={{ width: px(height * LOGO_ASPECT), height: px(height) }} />;
-}
 
 export function PrintQr({
   url,
