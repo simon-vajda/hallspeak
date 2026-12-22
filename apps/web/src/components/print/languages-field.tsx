@@ -82,7 +82,7 @@ export function LanguagesField({
                 focusNext.current = index;
                 onChange(value.filter((_, at) => at !== index));
               }}
-              className="grid h-full w-9.5 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2"
+              className="grid h-full w-touch shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-2 lg:w-action focus-visible:outline-ring focus-visible:-outline-offset-2"
             >
               <X className="size-3.5" aria-hidden />
             </button>

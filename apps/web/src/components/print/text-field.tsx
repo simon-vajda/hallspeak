@@ -49,7 +49,7 @@ export function TextField({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-describedby={`${id}-notes`}
-        className="max-h-80 min-h-touch scroll-my-12 resize-y rounded-md bg-secondary px-4 py-2.5 leading-normal supports-[field-sizing:content]:resize-none"
+        className="max-h-80 min-h-touch scroll-my-12 resize-y py-2.5 supports-[field-sizing:content]:resize-none"
       />
     </EditorField>
   );

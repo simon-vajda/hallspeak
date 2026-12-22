@@ -22,6 +22,7 @@ Rules local to the web app. Repo-wide rules, the socket protocol, media recovery
   - `button.tsx`: `pill` size (`h-12 rounded-full px-6 text-base font-semibold`); action sizes `action`, `action-sm`, `icon-action`; `destructive-solid` variant (confirming half of a destructive dialog; `destructive` is the row-action tint). Shadcn's own `text-[0.8rem]` on `sm` stays.
   - `switch.tsx`: checks to `foreground`; `tone` prop opts into `primary`; `lg` size (46×27, 21px thumb, padding and checked offset written out).
   - `input.tsx`: `shape` variant defaulting to `pill`.
+  - `textarea.tsx`: `rounded-md bg-secondary px-4 leading-normal` instead of the outlined `rounded-lg` box.
   - `dialog.tsx`: `DialogContent` defaults to `rounded-lg p-panel`, no gap; `DialogTitle` to `text-title`; `DialogDescription` to `text-note`.
   - `badge.tsx`: `size` variant holding the chip geometry.
   - `select.tsx` trigger and `slider.tsx` thumb: `cursor-pointer`.
