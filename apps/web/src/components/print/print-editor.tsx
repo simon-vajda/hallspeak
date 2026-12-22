@@ -1,14 +1,14 @@
 import type { components } from '@hallspeak/contract/openapi';
 import { Link } from '@tanstack/react-router';
 import { ChevronLeft } from 'lucide-react';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AdminHeader } from '@/components/admin/admin-header';
 import { DownloadButton, type DownloadState } from '@/components/print/download-button';
 import { LanguagesField } from '@/components/print/languages-field';
-import { PdfPreview, type PreviewSize } from '@/components/print/pdf-preview';
+import { PdfPreview } from '@/components/print/pdf-preview';
 import { TemplatePicker } from '@/components/print/template-picker';
 import { TextField } from '@/components/print/text-field';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { formatPin } from '@/lib/format';
 import { listenerEventUrl } from '@/lib/listener-url';
 import {
@@ -30,16 +30,8 @@ type AdminEventDetail = components['schemas']['AdminEventDetail'];
 
 const DOWNLOADED_FOR_MS = 2_500;
 
-const PREVIEW_SIZES: { size: PreviewSize; label: string }[] = [
-  { size: 'whole', label: 'Whole page' },
-  { size: 'actual', label: 'Actual size' },
-];
-
 const BACK_BUTTON =
   'grid size-touch cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2';
-
-const BREADCRUMB =
-  'transition-colors hover:text-foreground focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2';
 
 function focusField(panel: HTMLElement | null, field: PrintField) {
   panel
@@ -65,7 +57,6 @@ export function PrintEditor({
 }) {
   const { texts, edit, putBack, isChanged } = usePrintTexts(event);
   const [active, setActive] = useState<PrintField | null>(null);
-  const [size, setSize] = useState<PreviewSize>('whole');
   const [download, setDownload] = useState<DownloadState>('idle');
 
   const { host, origin } = window.location;
@@ -101,6 +92,14 @@ export function PrintEditor({
     }
   }, [step]);
 
+  useEffect(() => {
+    if (download !== 'done') {
+      return;
+    }
+    const timer = setTimeout(() => setDownload('idle'), DOWNLOADED_FOR_MS);
+    return () => clearTimeout(timer);
+  }, [download]);
+
   function pick(field: PrintField) {
     if (step === 'texts') {
       focusField(panel.current, field);
@@ -116,10 +115,6 @@ export function PrintEditor({
       const made = await current();
       saveBlob(made.blob, `hallspeak-${event.pin}-${made.template}.pdf`);
       setDownload('done');
-      setTimeout(
-        () => setDownload((state) => (state === 'done' ? 'idle' : state)),
-        DOWNLOADED_FOR_MS,
-      );
     } catch {
       // The preview already says what went wrong and offers another try.
       setDownload('idle');
@@ -164,6 +159,16 @@ export function PrintEditor({
             step === 'texts' ? 'flex' : 'hidden',
           )}
         >
+          <div className="hidden shrink-0 border-b border-border px-gutter py-3 lg:block">
+            <Link
+              to="/admin/events/$id"
+              params={{ id: event.id }}
+              className={buttonVariants({ variant: 'outline', size: 'action' })}
+            >
+              <ChevronLeft aria-hidden />
+              Back to the event
+            </Link>
+          </div>
           <div
             ref={panel}
             onScroll={(scroll) => {
@@ -172,16 +177,8 @@ export function PrintEditor({
             className="min-h-0 flex-1 overflow-y-auto px-4 pt-4.5 pb-5.5 lg:px-gutter lg:pt-5.5 lg:pb-6.5"
           >
             <div className="mb-5.5 hidden lg:block">
-              <nav aria-label="Breadcrumb" className="text-meta text-muted-foreground">
-                <Link to="/admin/events" className={BREADCRUMB}>
-                  Events
-                </Link>
-                <span aria-hidden="true"> / </span>
-                <Link to="/admin/events/$id" params={{ id: event.id }} className={BREADCRUMB}>
-                  {event.name}
-                </Link>
-              </nav>
-              <h1 className="mt-2.5 text-screen">Print for the venue</h1>
+              <h1 className="text-screen">Print for the venue</h1>
+              <p className="mt-1 truncate text-note text-muted-foreground">{event.name}</p>
             </div>
 
             <TemplatePicker value={template} onChange={onTemplate} />
@@ -245,33 +242,11 @@ export function PrintEditor({
             step === 'preview' ? 'flex' : 'hidden',
           )}
         >
-          <div className="flex shrink-0 items-center justify-between gap-4 pt-2.5 pr-2.5 pl-4 lg:px-5.5 lg:pt-3.5">
-            <p className="text-note text-muted-foreground">
-              <span className="lg:hidden">Tap a text to edit it.</span>
-              <span className="hidden lg:inline">Click a text on the page to edit it.</span>
-            </p>
-            <fieldset className="flex shrink-0 gap-1">
-              <legend className="sr-only">Preview size</legend>
-              {PREVIEW_SIZES.map((choice) => (
-                <Button
-                  key={choice.size}
-                  variant="ghost"
-                  size="action-sm"
-                  aria-pressed={size === choice.size}
-                  onClick={() => setSize(choice.size)}
-                  className="aria-pressed:bg-background"
-                >
-                  {choice.label}
-                </Button>
-              ))}
-            </fieldset>
-          </div>
           <PdfPreview
             output={output}
             template={template}
             failed={failed}
             onRetry={retry}
-            size={size}
             active={active}
             onPick={pick}
           />
