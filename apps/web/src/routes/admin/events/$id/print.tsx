@@ -1,4 +1,4 @@
-import { shouldThrowSettledQueryError } from '@hallspeak/client-core/query-retry';
+import { apiProblemCode } from '@hallspeak/client-core/query-retry';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import {
   createFileRoute,
@@ -32,9 +32,10 @@ function PrintPage() {
   const router = useRouter();
   const steppedHere = useRef(false);
 
-  const { data, error, isFetching } = useSuspenseQuery(eventDetailQueryOptions(id));
+  const { data, error } = useSuspenseQuery(eventDetailQueryOptions(id));
 
-  if (shouldThrowSettledQueryError(error, isFetching)) {
+  // Any other failed refetch keeps the editor up: leaving it would lose what was typed.
+  if (apiProblemCode(error) === 'not_found') {
     throw error;
   }
 
