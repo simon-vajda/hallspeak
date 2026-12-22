@@ -51,7 +51,7 @@ An implementation of `RTCAudioDevice` owns the session, so it also owns interrup
 ## Prevention
 - Never return to the built-in device to "simplify": every symptom above comes back with `playAndRecord`.
 - Keep the category `.playback`. Nothing else may set a category.
-- `react-native-webrtc`'s config plugin still writes `NSMicrophoneUsageDescription`. It is now unused: the listener never opens the microphone, so iOS never asks.
+- `react-native-webrtc`'s config plugin still writes `NSMicrophoneUsageDescription`. It is now unused, because the listener never opens the microphone, so `microphonePermission: false` on `expo-camera` deletes it. `expo-camera` must stay listed before the WebRTC plugin, or the string comes back.
 - A speaker studio on mobile needs capture, which this device does not provide. It needs its own recording path, not a revert.
 - Verify audio-session changes on a physical device. Earbuds, lock-screen controls and an interruption by another app are the checks that caught the regressions here.
 

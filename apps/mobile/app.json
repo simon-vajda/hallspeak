@@ -67,7 +67,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Hallspeak uses the camera to scan an event's QR code."
+          "cameraPermission": "Hallspeak uses the camera to scan an event's QR code.",
+          "microphonePermission": false
         }
       ],
       [
