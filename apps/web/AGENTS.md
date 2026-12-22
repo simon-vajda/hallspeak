@@ -120,3 +120,4 @@ Web-only; not a `packages/client-core` candidate.
 - Print colours are fixed in `lib/print/palette.ts`, independent of the theme; the logo's own are in `print-logo.tsx`, redrawn as plain gradients because the renderer cannot blend.
 - Reworded texts persist under `hallspeak-print-wording`, as differences from the defaults: one general set, and one per channel name for an event whose only enabled channel it is. Event name, description and languages are never stored. Which set applies follows the event, never the languages edited for one printout.
 - The QR code, PIN and address are not editable, and the PIN is never part of an editable text.
+- `Print` sends that same file to the browser's print dialog through a hidden frame (`lib/print-blob.ts`). Phones and tablets cannot print a PDF from inside a page, so they print the page drawn at 300 dpi (`lib/print-sheet.ts`). Either saves the file if the dialog cannot be opened.

@@ -11,6 +11,8 @@ import { TextField } from '@/components/print/text-field';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { formatPin } from '@/lib/format';
 import { listenerEventUrl } from '@/lib/listener-url';
+import { logError } from '@/lib/log';
+import { isHandheldBrowser } from '@/lib/phone-browser';
 import {
   addressHint,
   cutNote,
@@ -21,14 +23,18 @@ import {
 import type { PrintSearch } from '@/lib/print/editor-search';
 import { countCuts } from '@/lib/print/fit';
 import { type PrintField, type PrintTemplate, TEMPLATE_FIELDS } from '@/lib/print/texts';
+import { A4 } from '@/lib/print/units';
 import { usePrintPdf } from '@/lib/print/use-print-pdf';
 import { usePrintTexts } from '@/lib/print/use-print-texts';
+import { printBlob } from '@/lib/print-blob';
+import { printSheet, removePrintSheet } from '@/lib/print-sheet';
 import { saveBlob } from '@/lib/save-blob';
 import { cn } from '@/lib/utils';
 
 type AdminEventDetail = components['schemas']['AdminEventDetail'];
 
 const DOWNLOADED_FOR_MS = 2_500;
+const PRINT_DOTS_PER_POINT = 300 / 72;
 
 const BACK_BUTTON =
   'grid size-touch cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2';
@@ -100,6 +106,8 @@ export function PrintEditor({
     return () => clearTimeout(timer);
   }, [download]);
 
+  useEffect(() => removePrintSheet, []);
+
   function pick(field: PrintField) {
     if (step === 'texts') {
       focusField(panel.current, field);
@@ -109,20 +117,57 @@ export function PrintEditor({
     onTexts();
   }
 
+  function saveFile(made: { blob: Blob; template: PrintTemplate }) {
+    saveBlob(made.blob, `hallspeak-${event.pin}-${made.template}.pdf`);
+    setDownload('done');
+  }
+
   async function save() {
     setDownload('making');
     try {
-      const made = await current();
-      saveBlob(made.blob, `hallspeak-${event.pin}-${made.template}.pdf`);
-      setDownload('done');
+      saveFile(await current());
     } catch {
       // The preview already says what went wrong and offers another try.
       setDownload('idle');
     }
   }
 
+  async function print() {
+    try {
+      const made = await current();
+      try {
+        // Phones and tablets cannot print a PDF from inside a page, so they print its picture.
+        if (isHandheldBrowser(navigator.userAgent, navigator.maxTouchPoints)) {
+          const { drawPage } = await import('@/lib/print/draw-page');
+          const width = made.template === 'sign' ? A4.long : A4.short;
+          const page = await drawPage(
+            made.blob,
+            Math.round(width * PRINT_DOTS_PER_POINT),
+            new AbortController().signal,
+          );
+          if (!page) {
+            throw new Error('The page could not be drawn');
+          }
+          await printSheet(page);
+        } else {
+          await printBlob(made.blob);
+        }
+      } catch (cause) {
+        logError('[print] could not open the print dialog', cause);
+        saveFile(made);
+      }
+    } catch {
+      // The preview already says what went wrong and offers another try.
+    }
+  }
+
   const downloadButton = (
-    <DownloadButton state={download} onDownload={save} note={TEMPLATE_COPY[template].note} />
+    <DownloadButton
+      state={download}
+      onDownload={save}
+      onPrint={print}
+      note={TEMPLATE_COPY[template].note}
+    />
   );
 
   return (
