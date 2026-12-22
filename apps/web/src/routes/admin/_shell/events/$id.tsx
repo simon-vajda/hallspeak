@@ -10,22 +10,13 @@ import { EventDetailSkeleton } from '@/components/admin/event-detail-skeleton';
 import { EventEnabledSwitch } from '@/components/admin/event-enabled-switch';
 import { EventFormDialog } from '@/components/admin/event-form-dialog';
 import { PinCard } from '@/components/admin/pin-card';
+import { PrintPanel } from '@/components/admin/print-panel';
 import { Button } from '@/components/ui/button';
 import { eventDetailQueryOptions } from '@/lib/admin-queries';
+import { eventIdParams } from '@/lib/event-id-params';
 
-export const Route = createFileRoute('/admin/events/$id')({
-  // Typed at the route, not coerced in the component: a URL carrying anything but a positive
-  // integer never reaches the query, so it cannot spend three retries on a 400.
-  params: {
-    parse: ({ id }) => {
-      const parsed = Number(id);
-      if (!Number.isInteger(parsed) || parsed < 1) {
-        throw new Error(`Invalid event id: ${id}`);
-      }
-      return { id: parsed };
-    },
-    stringify: ({ id }) => ({ id: String(id) }),
-  },
+export const Route = createFileRoute('/admin/_shell/events/$id')({
+  params: eventIdParams,
   // A URL that cannot name an event is the same answer as one that names a deleted event,
   // so it gets the same page rather than the router's error screen.
   loader: ({ context, params }) =>
@@ -97,6 +88,7 @@ function AdminEventPage() {
 
         <div className="order-1 flex flex-col gap-3.5 lg:order-none">
           <PinCard event={data} />
+          <PrintPanel eventId={data.id} />
 
           <section className="flex items-center justify-between gap-4 rounded-lg border border-border px-5 py-4.5">
             <div>

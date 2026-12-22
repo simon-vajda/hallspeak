@@ -13,11 +13,13 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SetupRouteImport } from './routes/setup'
-import { Route as AdminIndexRouteImport } from './routes/admin/index'
-import { Route as AdminEventsIndexRouteImport } from './routes/admin/events/index'
-import { Route as AdminEventsIdRouteImport } from './routes/admin/events/$id'
+import { Route as AdminShellRouteImport } from './routes/admin/_shell'
+import { Route as AdminShellIndexRouteImport } from './routes/admin/_shell/index'
 import { Route as EventsPinIndexRouteImport } from './routes/events/$pin/index'
 import { Route as EventsPinSlugRouteImport } from './routes/events/$pin/$slug'
+import { Route as AdminShellEventsIndexRouteImport } from './routes/admin/_shell/events/index'
+import { Route as AdminShellEventsIdRouteImport } from './routes/admin/_shell/events/$id'
+import { Route as AdminEventsIdPrintRouteImport } from './routes/admin/events/$id/print'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -39,20 +41,14 @@ const SetupRoute = SetupRouteImport.update({
   path: '/setup',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminIndexRoute = AdminIndexRouteImport.update({
+const AdminShellRoute = AdminShellRouteImport.update({
+  id: '/_shell',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminShellIndexRoute = AdminShellIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminEventsIndexRoute = AdminEventsIndexRouteImport.update({
-  id: '/events/',
-  path: '/events/',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminEventsIdRoute = AdminEventsIdRouteImport.update({
-  id: '/events/$id',
-  path: '/events/$id',
-  getParentRoute: () => AdminRouteRoute,
+  getParentRoute: () => AdminShellRoute,
 } as any)
 const EventsPinIndexRoute = EventsPinIndexRouteImport.update({
   id: '/events/$pin/',
@@ -64,27 +60,44 @@ const EventsPinSlugRoute = EventsPinSlugRouteImport.update({
   path: '/events/$pin/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminShellEventsIndexRoute = AdminShellEventsIndexRouteImport.update({
+  id: '/events/',
+  path: '/events/',
+  getParentRoute: () => AdminShellRoute,
+} as any)
+const AdminShellEventsIdRoute = AdminShellEventsIdRouteImport.update({
+  id: '/events/$id',
+  path: '/events/$id',
+  getParentRoute: () => AdminShellRoute,
+} as any)
+const AdminEventsIdPrintRoute = AdminEventsIdPrintRouteImport.update({
+  id: '/events/$id/print',
+  path: '/events/$id/print',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteRouteWithChildren
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
-  '/admin/': typeof AdminIndexRoute
-  '/admin/events/$id': typeof AdminEventsIdRoute
   '/events/$pin/$slug': typeof EventsPinSlugRoute
-  '/admin/events/': typeof AdminEventsIndexRoute
+  '/admin/': typeof AdminShellIndexRoute
   '/events/$pin/': typeof EventsPinIndexRoute
+  '/admin/events/$id': typeof AdminShellEventsIdRoute
+  '/admin/events/$id/print': typeof AdminEventsIdPrintRoute
+  '/admin/events/': typeof AdminShellEventsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/admin': typeof AdminShellIndexRoute
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
-  '/admin': typeof AdminIndexRoute
-  '/admin/events/$id': typeof AdminEventsIdRoute
   '/events/$pin/$slug': typeof EventsPinSlugRoute
-  '/admin/events': typeof AdminEventsIndexRoute
   '/events/$pin': typeof EventsPinIndexRoute
+  '/admin/events/$id': typeof AdminShellEventsIdRoute
+  '/admin/events/$id/print': typeof AdminEventsIdPrintRoute
+  '/admin/events': typeof AdminShellEventsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -92,11 +105,13 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteRouteWithChildren
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
-  '/admin/': typeof AdminIndexRoute
-  '/admin/events/$id': typeof AdminEventsIdRoute
+  '/admin/_shell': typeof AdminShellRouteWithChildren
   '/events/$pin/$slug': typeof EventsPinSlugRoute
-  '/admin/events/': typeof AdminEventsIndexRoute
+  '/admin/_shell/': typeof AdminShellIndexRoute
   '/events/$pin/': typeof EventsPinIndexRoute
+  '/admin/_shell/events/$id': typeof AdminShellEventsIdRoute
+  '/admin/events/$id/print': typeof AdminEventsIdPrintRoute
+  '/admin/_shell/events/': typeof AdminShellEventsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -105,32 +120,36 @@ export interface FileRouteTypes {
     | '/admin'
     | '/login'
     | '/setup'
-    | '/admin/'
-    | '/admin/events/$id'
     | '/events/$pin/$slug'
-    | '/admin/events/'
+    | '/admin/'
     | '/events/$pin/'
+    | '/admin/events/$id'
+    | '/admin/events/$id/print'
+    | '/admin/events/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/admin'
     | '/login'
     | '/setup'
-    | '/admin'
-    | '/admin/events/$id'
     | '/events/$pin/$slug'
-    | '/admin/events'
     | '/events/$pin'
+    | '/admin/events/$id'
+    | '/admin/events/$id/print'
+    | '/admin/events'
   id:
     | '__root__'
     | '/'
     | '/admin'
     | '/login'
     | '/setup'
-    | '/admin/'
-    | '/admin/events/$id'
+    | '/admin/_shell'
     | '/events/$pin/$slug'
-    | '/admin/events/'
+    | '/admin/_shell/'
     | '/events/$pin/'
+    | '/admin/_shell/events/$id'
+    | '/admin/events/$id/print'
+    | '/admin/_shell/events/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -172,26 +191,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SetupRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/': {
-      id: '/admin/'
+    '/admin/_shell': {
+      id: '/admin/_shell'
+      path: ''
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminShellRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/_shell/': {
+      id: '/admin/_shell/'
       path: '/'
       fullPath: '/admin/'
-      preLoaderRoute: typeof AdminIndexRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/events/': {
-      id: '/admin/events/'
-      path: '/events'
-      fullPath: '/admin/events/'
-      preLoaderRoute: typeof AdminEventsIndexRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/events/$id': {
-      id: '/admin/events/$id'
-      path: '/events/$id'
-      fullPath: '/admin/events/$id'
-      preLoaderRoute: typeof AdminEventsIdRouteImport
-      parentRoute: typeof AdminRouteRoute
+      preLoaderRoute: typeof AdminShellIndexRouteImport
+      parentRoute: typeof AdminShellRoute
     }
     '/events/$pin/': {
       id: '/events/$pin/'
@@ -207,19 +219,54 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EventsPinSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/_shell/events/': {
+      id: '/admin/_shell/events/'
+      path: '/events'
+      fullPath: '/admin/events/'
+      preLoaderRoute: typeof AdminShellEventsIndexRouteImport
+      parentRoute: typeof AdminShellRoute
+    }
+    '/admin/_shell/events/$id': {
+      id: '/admin/_shell/events/$id'
+      path: '/events/$id'
+      fullPath: '/admin/events/$id'
+      preLoaderRoute: typeof AdminShellEventsIdRouteImport
+      parentRoute: typeof AdminShellRoute
+    }
+    '/admin/events/$id/print': {
+      id: '/admin/events/$id/print'
+      path: '/events/$id/print'
+      fullPath: '/admin/events/$id/print'
+      preLoaderRoute: typeof AdminEventsIdPrintRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
   }
 }
 
+interface AdminShellRouteChildren {
+  AdminShellIndexRoute: typeof AdminShellIndexRoute
+  AdminShellEventsIdRoute: typeof AdminShellEventsIdRoute
+  AdminShellEventsIndexRoute: typeof AdminShellEventsIndexRoute
+}
+
+const AdminShellRouteChildren: AdminShellRouteChildren = {
+  AdminShellIndexRoute: AdminShellIndexRoute,
+  AdminShellEventsIdRoute: AdminShellEventsIdRoute,
+  AdminShellEventsIndexRoute: AdminShellEventsIndexRoute,
+}
+
+const AdminShellRouteWithChildren = AdminShellRoute._addFileChildren(
+  AdminShellRouteChildren,
+)
+
 interface AdminRouteRouteChildren {
-  AdminIndexRoute: typeof AdminIndexRoute
-  AdminEventsIdRoute: typeof AdminEventsIdRoute
-  AdminEventsIndexRoute: typeof AdminEventsIndexRoute
+  AdminShellRoute: typeof AdminShellRouteWithChildren
+  AdminEventsIdPrintRoute: typeof AdminEventsIdPrintRoute
 }
 
 const AdminRouteRouteChildren: AdminRouteRouteChildren = {
-  AdminIndexRoute: AdminIndexRoute,
-  AdminEventsIdRoute: AdminEventsIdRoute,
-  AdminEventsIndexRoute: AdminEventsIndexRoute,
+  AdminShellRoute: AdminShellRouteWithChildren,
+  AdminEventsIdPrintRoute: AdminEventsIdPrintRoute,
 }
 
 const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(

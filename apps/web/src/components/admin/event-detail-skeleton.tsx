@@ -44,6 +44,13 @@ export function EventDetailSkeleton() {
             <Skeleton className="h-106.25 rounded-lg" />
             <Skeleton className="rounded-lg border border-transparent px-5 py-4.5">
               <div className="invisible">
+                <div className="text-section">Print for the venue</div>
+                <p className="mt-0.5 text-note">Pick a template and save it as a PDF.</p>
+                <div className="mt-3.5 h-27.75" />
+              </div>
+            </Skeleton>
+            <Skeleton className="rounded-lg border border-transparent px-5 py-4.5">
+              <div className="invisible">
                 <div className="text-section">Event enabled</div>
                 <p className="mt-0.5 text-note">Guests can join right now</p>
               </div>
