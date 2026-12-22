@@ -38,6 +38,9 @@ importers:
       expo:
         specifier: ~57.0.34
         version: 57.0.34(@babel/core@7.29.16)(@expo/dom-webview@57.0.1)(@expo/metro-runtime@57.0.15)(expo-router@57.0.32)(react-dom@19.2.3(react@19.2.3))(react-native-worklets@0.10.1(@babel/core@7.29.16)(@react-native/metro-config@0.86.3(@babel/core@7.29.16))(react-native@0.86.3(@babel/core@7.29.16)(@react-native/jest-preset@0.86.3(@babel/core@7.29.16)(react@19.2.3))(@react-native/metro-config@0.86.3(@babel/core@7.29.16))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3))(react-native@0.86.3(@babel/core@7.29.16)(@react-native/jest-preset@0.86.3(@babel/core@7.29.16)(react@19.2.3))(@react-native/metro-config@0.86.3(@babel/core@7.29.16))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)(typescript@7.0.2)
+      expo-build-properties:
+        specifier: ~57.0.24
+        version: 57.0.24(expo@57.0.34)
       expo-camera:
         specifier: ~57.0.6
         version: 57.0.6(@types/emscripten@1.41.6)(expo@57.0.34)(react-native@0.86.3(@babel/core@7.29.16)(@react-native/jest-preset@0.86.3(@babel/core@7.29.16)(react@19.2.3))(@react-native/metro-config@0.86.3(@babel/core@7.29.16))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)
@@ -5390,6 +5393,11 @@ packages:
       react: '*'
       react-native: '*'
 
+  expo-build-properties@57.0.24:
+    resolution: {integrity: sha512-It3ffT/i0ebJpTA2yiKVPBsKpeBNB6c7MDnHElOTXJVkM8+TT29oG4N4y20wUlDbTNjcMGGnLxuDyF28305tmw==}
+    peerDependencies:
+      expo: '*'
+
   expo-camera@57.0.6:
     resolution: {integrity: sha512-eswB77bOzQ2OEvll/hV5VnzywaICFnYF21HIwcyokebFcSTSMfGQk8+VW06DRec9JnWuRExs0QXlfxyMPjS6KQ==}
     peerDependencies:
@@ -7950,10 +7958,6 @@ packages:
   secure-json-parse@4.1.1:
     resolution: {integrity: sha512-lnd81MQEZKjhW/Gd2TQqdd4XP6QYNdDW/EP+I7nTrFHP9y2LmaGPIHk9xsnzcOiEr1c39c/e84xFgGviQKBTRw==}
 
-  semver@6.3.1:
-    resolution: {integrity: sha512-BR7VvDCVHO+q2xBEWskxS6DJE1qRnb7DxzUrogb71CWoSficBxYsiAGd+Kl0mmq/MprG9yArRkyrQxTO6XjMzA==}
-    hasBin: true
-
   semver@6.3.2:
     resolution: {integrity: sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ==}
     hasBin: true
@@ -9370,7 +9374,7 @@ snapshots:
       debug: 4.4.3
       gensync: 1.0.0-beta.2
       json5: 2.2.3
-      semver: 6.3.1
+      semver: 6.3.2
     transitivePeerDependencies:
       - supports-color
 
@@ -14971,6 +14975,13 @@ snapshots:
       - typescript
     optional: true
 
+  expo-build-properties@57.0.24(expo@57.0.34):
+    dependencies:
+      '@expo/schema-utils': 57.0.3
+      expo: 57.0.34(@babel/core@7.29.16)(@expo/dom-webview@57.0.1)(@expo/metro-runtime@57.0.15)(expo-router@57.0.32)(react-dom@19.2.3(react@19.2.3))(react-native-worklets@0.10.1(@babel/core@7.29.16)(@react-native/metro-config@0.86.3(@babel/core@7.29.16))(react-native@0.86.3(@babel/core@7.29.16)(@react-native/jest-preset@0.86.3(@babel/core@7.29.16)(react@19.2.3))(@react-native/metro-config@0.86.3(@babel/core@7.29.16))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3))(react-native@0.86.3(@babel/core@7.29.16)(@react-native/jest-preset@0.86.3(@babel/core@7.29.16)(react@19.2.3))(@react-native/metro-config@0.86.3(@babel/core@7.29.16))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)(typescript@7.0.2)
+      resolve-from: 5.0.0
+      semver: 7.8.6
+
   expo-camera@57.0.6(@types/emscripten@1.41.6)(expo@57.0.34)(react-native@0.86.3(@babel/core@7.29.16)(@react-native/jest-preset@0.86.3(@babel/core@7.29.16)(react@19.2.3))(@react-native/metro-config@0.86.3(@babel/core@7.29.16))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3):
     dependencies:
       barcode-detector: 3.2.2(@types/emscripten@1.41.6)
@@ -18717,8 +18728,6 @@ snapshots:
   sdp-transform@3.0.0: {}
 
   secure-json-parse@4.1.1: {}
-
-  semver@6.3.1: {}
 
   semver@6.3.2: {}
 
