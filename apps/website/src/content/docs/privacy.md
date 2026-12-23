@@ -3,7 +3,7 @@ title: Privacy policy
 description: How Hallspeak and its mobile app handle your information.
 ---
 
-_Last updated: 26 September 2026._
+_Last updated: 23 December 2026._
 
 ## 1. Scope of this policy
 
@@ -17,7 +17,7 @@ This policy does not cover Hallspeak servers run by others. Each event takes pla
 
 ## 3. What the app sends to an event's server
 
-To deliver live audio, the app talks only to the server of the event you join, and sends it:
+To deliver live audio, the app connects to the server of the event you join, and sends it:
 
 - your device's IP address and network connection details, which any internet connection reveals and which are needed to stream audio to you
 - the event PIN you enter or scan
@@ -25,6 +25,8 @@ To deliver live audio, the app talks only to the server of the event you join, a
 - if you use **Report a problem**, the category you picked (for example, no sound), with no name, message or other identifying detail
 
 The server may keep this in its logs for as long as its operator chooses.
+
+To set up the audio connection, the event's server may also direct the app to a STUN server, which tells your device the public internet address it is reachable at. By default this is Google's public STUN server (`stun.l.google.com`); the organiser can choose another one or none. The STUN server sees your IP address, but it receives no audio, event PIN or problem reports. Google handles this under the [Google Privacy Policy](https://policies.google.com/privacy).
 
 ## 4. Locally stored data
 
