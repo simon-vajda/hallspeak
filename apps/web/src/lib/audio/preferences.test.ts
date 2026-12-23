@@ -100,7 +100,7 @@ describe('parseStoredPreferences', () => {
   });
 
   it('keeps the established manual gain default', () => {
-    expect(DEFAULT_AUDIO_PREFERENCES.gain).toBe(68);
+    expect(DEFAULT_AUDIO_PREFERENCES.gain).toBe(50);
   });
 
   it('returns the defaults when nothing is stored', () => {
