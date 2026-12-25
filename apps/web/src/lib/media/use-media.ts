@@ -459,7 +459,13 @@ export function useMedia(socket: SocketClient | null) {
           throw new Error(SUPERSEDED);
         }
 
-        active.producer?.close();
+        // React can run an effect from a render older than this producer after the pending
+        // guard has cleared. Every path that needs a new producer drops the held one first,
+        // so an open one is the answer; replacing it would make every listener reconnect.
+        if (active.producer && !active.producer.closed) {
+          return active.producer;
+        }
+
         // mediasoup-client forwards appData to the transport's produce callback, so the
         // server creates its Producer paused before its opened status is published.
         const producer = await transport.produce({
