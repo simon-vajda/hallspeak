@@ -15,7 +15,8 @@ import { levelStatus, meterLevel, rms } from '@/lib/audio/level';
 import { useAudioPreferences } from '@/lib/audio/use-audio-preferences';
 import { useMicCapture } from '@/lib/audio/use-mic-capture';
 import { logError } from '@/lib/log';
-import { isSuperseded, useMedia } from '@/lib/media/use-media';
+import { isSuperseded } from '@/lib/media/superseded';
+import { useMedia } from '@/lib/media/use-media';
 import {
   type BroadcastEnd,
   broadcastState,
