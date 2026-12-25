@@ -24,7 +24,7 @@ export function ReportSheet({
   /** Socket-authoritative; null while it is still unknown. */
   muted: boolean | null;
   live: boolean;
-  /** Owned by the room, so closing and reopening the surface keeps the disable. */
+  /** Owned by the event session, so closing the surface or leaving the channel keeps the disable. */
   sent: SentMap;
   /** This connection has reported since its last positive confirmation. */
   reportOpen: boolean;

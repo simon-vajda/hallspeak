@@ -1,18 +1,20 @@
-import { channelStatusFromHttp } from '@hallspeak/client-core/channel';
-import { socketMessage, useSocket } from '@hallspeak/client-core/socket';
+import { socketMessage } from '@hallspeak/client-core/socket';
 import type { components } from '@hallspeak/contract/openapi';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
+import { useEnterEventSession } from '@/components/guest/event-session-provider';
 import { GuestMessage, GuestMessageAction } from '@/components/guest/guest-message';
 import { ListenerRoom } from '@/components/guest/listener-room';
-import { connectSocket } from '@/lib/socket';
+import { visitStatus } from '@/lib/guest-channel-status';
 
 type PublicChannelView = components['schemas']['PublicChannelView'];
 
+/** Mount it keyed by channel: whether the join was answered belongs to one visit. */
 export function ListenerChannel({ view }: { view: PublicChannelView }) {
+  const [joined, setJoined] = useState(false);
   const [joinFailed, setJoinFailed] = useState(false);
   const { status, error, hasConnected, channelStatuses, socket, joinChannel, leaveChannel } =
-    useSocket({ pin: view.event.pin }, connectSocket);
+    useEnterEventSession();
   const slug = view.channel.slug;
 
   // A speaker is already in its channel room from the handshake; a listener has to ask.
@@ -22,11 +24,18 @@ export function ListenerChannel({ view }: { view: PublicChannelView }) {
     }
     let cancelled = false;
     setJoinFailed(false);
-    void joinChannel(slug, view.channel.online).catch(() => {
-      if (!cancelled) {
-        setJoinFailed(true);
-      }
-    });
+    void joinChannel(slug, view.channel.online).then(
+      () => {
+        if (!cancelled) {
+          setJoined(true);
+        }
+      },
+      () => {
+        if (!cancelled) {
+          setJoinFailed(true);
+        }
+      },
+    );
     return () => {
       cancelled = true;
       leaveChannel(slug);
@@ -46,12 +55,14 @@ export function ListenerChannel({ view }: { view: PublicChannelView }) {
     );
   }
 
-  const authoritativeStatus = channelStatuses[slug];
-  const currentStatus = authoritativeStatus ?? channelStatusFromHttp(view.channel.online);
+  const currentStatus = visitStatus({
+    held: channelStatuses[slug],
+    httpOnline: view.channel.online,
+    joined,
+  });
 
   return (
     <ListenerRoom
-      key={slug}
       eventName={view.event.name}
       pin={view.event.pin}
       channel={view.channel}
@@ -60,7 +71,6 @@ export function ListenerChannel({ view }: { view: PublicChannelView }) {
       producerId={currentStatus.producerId}
       incomingProducerId={currentStatus.incomingProducerId}
       closeReason={currentStatus.reason}
-      socket={socket}
       status={status}
       hasConnected={hasConnected}
       socketError={error ? socketMessage(error) : null}

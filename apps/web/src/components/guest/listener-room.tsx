@@ -1,4 +1,3 @@
-import type { SentMap } from '@hallspeak/client-core/channel';
 import {
   badgeHasLiveDot,
   badgeLabel,
@@ -17,15 +16,15 @@ import {
   mayAttachConsumerTrack,
   resolveLinkState,
 } from '@hallspeak/client-core/media';
-import type { SocketClient, SocketStatus } from '@hallspeak/client-core/socket';
+import type { SocketStatus } from '@hallspeak/client-core/socket';
 import type { components } from '@hallspeak/contract/openapi';
-import type { ReportCategory } from '@hallspeak/contract/socket';
 import { Link } from '@tanstack/react-router';
 import { ChevronLeft, Loader2, Pause, Play } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppHeader } from '@/components/app-header';
 import { ConnectionLine } from '@/components/connection-line';
 import { AppNotice } from '@/components/guest/app-notice';
+import { useEventSession } from '@/components/guest/event-session-provider';
 import { ReportSheet } from '@/components/guest/report-sheet';
 import { LiveBadge } from '@/components/live-badge';
 import { PlayTarget } from '@/components/play-target';
@@ -33,8 +32,9 @@ import { Button } from '@/components/ui/button';
 import { VersionFooter } from '@/components/version-footer';
 import { useListenerMediaSession } from '@/lib/audio/use-listener-media-session';
 import { useMediaSessionCarrier } from '@/lib/audio/use-media-session-carrier';
+import { reportsFor } from '@/lib/guest-reports';
 import { logError } from '@/lib/log';
-import { isSuperseded, useMedia } from '@/lib/media/use-media';
+import { isSuperseded } from '@/lib/media/superseded';
 import { cn } from '@/lib/utils';
 
 type PublicChannel = components['schemas']['PublicChannel'];
@@ -55,7 +55,6 @@ export function ListenerRoom({
   producerId,
   incomingProducerId,
   closeReason,
-  socket,
   status,
   hasConnected,
   socketError,
@@ -71,7 +70,6 @@ export function ListenerRoom({
   /** Set only while a replacement interpreter is transmitting beside the current one. */
   incomingProducerId: string | null;
   closeReason?: 'ended' | 'dropped';
-  socket: SocketClient | null;
   status: SocketStatus;
   hasConnected: boolean;
   socketError: string | null;
@@ -80,11 +78,8 @@ export function ListenerRoom({
     intent: 'idle',
     holdDeadline: null,
   });
-  const media = useMedia(socket);
-  // Owned here rather than in the sheet, so closing and reopening it keeps the disable.
-  // Process-local by design: a reload is a new socket and carries no cooldown.
-  const [sentReports, setSentReports] = useState<SentMap>({});
-  const [reportOpen, setReportOpen] = useState(false);
+  const { media, reports, sendReport, resolveReports } = useEventSession();
+  const channelReports = reportsFor(reports, channel.slug);
   const audio = useRef<HTMLAudioElement | null>(null);
   // Read through a ref because the handler is defined below the hook that reports it. An
   // interruption can only follow a carrier the guest has already started, so the assignment
@@ -95,21 +90,6 @@ export function ListenerRoom({
     play: playCarrier,
     pause: pauseCarrier,
   } = useMediaSessionCarrier(() => pauseListeningRef.current?.());
-
-  // Server scopes cooldown and resolution eligibility to one live socket connection.
-  useEffect(() => {
-    if (status !== 'connected') {
-      setSentReports({});
-      setReportOpen(false);
-    }
-  }, [status]);
-
-  useEffect(() => {
-    if (closeReason === 'ended') {
-      setSentReports({});
-      setReportOpen(false);
-    }
-  }, [closeReason]);
 
   const link = resolveLinkState({
     socketStatus: status,
@@ -330,33 +310,17 @@ export function ListenerRoom({
     swapConsumer,
   ]);
 
-  const sendReport = useCallback(
-    async (category: ReportCategory) => {
-      if (!socket) {
-        return { ok: false as const, message: 'No connection.' };
-      }
-      const ack = await socket.emitWithAck('channel:report', { slug: channel.slug, category });
-      if (!ack.ok) {
-        return { ok: false as const, message: ack.error.message };
-      }
-      setSentReports((current) => ({ ...current, [category]: Date.now() }));
-      setReportOpen(true);
-      return { ok: true as const };
+  // The media session outlives this page, so without this the channel keeps playing into it and
+  // its guest keeps being counted. Through a ref, so a replaced socket does not run it early.
+  const stopConsumingRef = useRef(stopConsuming);
+  stopConsumingRef.current = stopConsuming;
+  useEffect(
+    () => () => {
+      // Only telling the server can fail, and a socket that is already gone is the usual reason.
+      void stopConsumingRef.current(channel.slug).catch(() => {});
     },
-    [socket, channel.slug],
+    [channel.slug],
   );
-
-  const resolveReports = useCallback(async () => {
-    if (!socket) {
-      return { ok: false as const, message: 'No connection.' };
-    }
-    const ack = await socket.emitWithAck('channel:resolve-reports', { slug: channel.slug });
-    if (!ack.ok) {
-      return { ok: false as const, message: ack.error.message };
-    }
-    setReportOpen(false);
-    return { ok: true as const };
-  }, [socket, channel.slug]);
 
   const note =
     socketError ??
@@ -453,10 +417,10 @@ export function ListenerRoom({
             <ReportSheet
               muted={muted}
               live={live}
-              sent={sentReports}
-              reportOpen={reportOpen}
-              onSend={sendReport}
-              onResolve={resolveReports}
+              sent={channelReports.sent}
+              reportOpen={channelReports.open}
+              onSend={(category) => sendReport(channel.slug, category)}
+              onResolve={() => resolveReports(channel.slug)}
             />
           ) : null}
         </div>
