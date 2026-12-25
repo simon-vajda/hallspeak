@@ -14,6 +14,7 @@ import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as AdminShellRouteImport } from './routes/admin/_shell'
+import { Route as EventsPinRouteRouteImport } from './routes/events/$pin/route'
 import { Route as AdminShellIndexRouteImport } from './routes/admin/_shell/index'
 import { Route as EventsPinIndexRouteImport } from './routes/events/$pin/index'
 import { Route as EventsPinSlugRouteImport } from './routes/events/$pin/$slug'
@@ -45,20 +46,25 @@ const AdminShellRoute = AdminShellRouteImport.update({
   id: '/_shell',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const EventsPinRouteRoute = EventsPinRouteRouteImport.update({
+  id: '/events/$pin',
+  path: '/events/$pin',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminShellIndexRoute = AdminShellIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AdminShellRoute,
 } as any)
 const EventsPinIndexRoute = EventsPinIndexRouteImport.update({
-  id: '/events/$pin/',
-  path: '/events/$pin/',
-  getParentRoute: () => rootRouteImport,
+  id: '/',
+  path: '/',
+  getParentRoute: () => EventsPinRouteRoute,
 } as any)
 const EventsPinSlugRoute = EventsPinSlugRouteImport.update({
-  id: '/events/$pin/$slug',
-  path: '/events/$pin/$slug',
-  getParentRoute: () => rootRouteImport,
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => EventsPinRouteRoute,
 } as any)
 const AdminShellEventsIndexRoute = AdminShellEventsIndexRouteImport.update({
   id: '/events/',
@@ -81,6 +87,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteRouteWithChildren
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
+  '/events/$pin': typeof EventsPinRouteRouteWithChildren
   '/events/$pin/$slug': typeof EventsPinSlugRoute
   '/admin/': typeof AdminShellIndexRoute
   '/events/$pin/': typeof EventsPinIndexRoute
@@ -105,6 +112,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteRouteWithChildren
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
+  '/events/$pin': typeof EventsPinRouteRouteWithChildren
   '/admin/_shell': typeof AdminShellRouteWithChildren
   '/events/$pin/$slug': typeof EventsPinSlugRoute
   '/admin/_shell/': typeof AdminShellIndexRoute
@@ -120,6 +128,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/login'
     | '/setup'
+    | '/events/$pin'
     | '/events/$pin/$slug'
     | '/admin/'
     | '/events/$pin/'
@@ -143,6 +152,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/login'
     | '/setup'
+    | '/events/$pin'
     | '/admin/_shell'
     | '/events/$pin/$slug'
     | '/admin/_shell/'
@@ -157,8 +167,7 @@ export interface RootRouteChildren {
   AdminRouteRoute: typeof AdminRouteRouteWithChildren
   LoginRoute: typeof LoginRoute
   SetupRoute: typeof SetupRoute
-  EventsPinSlugRoute: typeof EventsPinSlugRoute
-  EventsPinIndexRoute: typeof EventsPinIndexRoute
+  EventsPinRouteRoute: typeof EventsPinRouteRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -198,6 +207,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminShellRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/events/$pin': {
+      id: '/events/$pin'
+      path: '/events/$pin'
+      fullPath: '/events/$pin'
+      preLoaderRoute: typeof EventsPinRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/_shell/': {
       id: '/admin/_shell/'
       path: '/'
@@ -207,17 +223,17 @@ declare module '@tanstack/react-router' {
     }
     '/events/$pin/': {
       id: '/events/$pin/'
-      path: '/events/$pin'
+      path: '/'
       fullPath: '/events/$pin/'
       preLoaderRoute: typeof EventsPinIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof EventsPinRouteRoute
     }
     '/events/$pin/$slug': {
       id: '/events/$pin/$slug'
-      path: '/events/$pin/$slug'
+      path: '/$slug'
       fullPath: '/events/$pin/$slug'
       preLoaderRoute: typeof EventsPinSlugRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof EventsPinRouteRoute
     }
     '/admin/_shell/events/': {
       id: '/admin/_shell/events/'
@@ -273,13 +289,26 @@ const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
   AdminRouteRouteChildren,
 )
 
+interface EventsPinRouteRouteChildren {
+  EventsPinSlugRoute: typeof EventsPinSlugRoute
+  EventsPinIndexRoute: typeof EventsPinIndexRoute
+}
+
+const EventsPinRouteRouteChildren: EventsPinRouteRouteChildren = {
+  EventsPinSlugRoute: EventsPinSlugRoute,
+  EventsPinIndexRoute: EventsPinIndexRoute,
+}
+
+const EventsPinRouteRouteWithChildren = EventsPinRouteRoute._addFileChildren(
+  EventsPinRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRouteRoute: AdminRouteRouteWithChildren,
   LoginRoute: LoginRoute,
   SetupRoute: SetupRoute,
-  EventsPinSlugRoute: EventsPinSlugRoute,
-  EventsPinIndexRoute: EventsPinIndexRoute,
+  EventsPinRouteRoute: EventsPinRouteRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

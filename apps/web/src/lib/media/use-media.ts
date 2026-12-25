@@ -25,20 +25,11 @@ import type { SocketClient } from '@hallspeak/client-core/socket';
 import type { types } from 'mediasoup-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { logError } from '@/lib/log';
+import { createConsumerRequests } from './consumer-requests';
 import { loadDevice } from './device';
 import { logIceRecovery, reportTransportPath, watchConsumerTrack } from './diagnostics';
+import { isSuperseded, SUPERSEDED } from './superseded';
 import { openTransport } from './transport';
-
-/**
- * A reset landed while this call was in flight, so its answer is stale. An expected
- * outcome of a reconnect race, not a failure — callers swallow it and let the reset's own
- * renegotiation take over.
- */
-export const SUPERSEDED = 'superseded';
-
-export function isSuperseded(error: unknown): boolean {
-  return error instanceof Error && error.message === SUPERSEDED;
-}
 
 interface Session {
   device: types.Device;
@@ -66,7 +57,6 @@ interface Session {
    * fact off the transport would hand every rebuild the long first-gather deadline.
    */
   iceConnectedOnce: Partial<Record<TransportDirection, boolean>>;
-  pendingConsumers: Map<string, Promise<MediaStreamTrack>>;
 }
 
 /**
@@ -94,6 +84,9 @@ export function useMedia(socket: SocketClient | null) {
   const session = useRef<Session | null>(null);
   const pendingSession = useRef<Promise<Session> | null>(null);
   const pendingProducer = useRef<Promise<types.Producer> | null>(null);
+  // Held on the hook rather than on the session, because the first play of an event is
+  // requested, and can be withdrawn, before any session exists.
+  const [consumerRequests] = useState(() => createConsumerRequests<MediaStreamTrack>());
   const stateRef = useRef(state);
   stateRef.current = state;
 
@@ -102,6 +95,7 @@ export function useMedia(socket: SocketClient | null) {
     session.current = null;
     pendingSession.current = null;
     pendingProducer.current = null;
+    consumerRequests.clear();
     if (!current) {
       return;
     }
@@ -117,7 +111,7 @@ export function useMedia(socket: SocketClient | null) {
     for (const transport of Object.values(current.transports)) {
       transport?.close();
     }
-  }, []);
+  }, [consumerRequests]);
 
   useEffect(() => {
     if (!socket) {
@@ -148,22 +142,27 @@ export function useMedia(socket: SocketClient | null) {
     };
   }, [socket, releaseSession]);
 
+  const receivingSlug = Object.keys(state.consumers)[0] ?? null;
+
   /**
    * Polled rather than pushed: WebRTC has no event for "the line got worse", and the
    * figures are cumulative anyway, so a sample on an interval is the shape they come in.
+   *
+   * A listener's figures come from the consumer rather than the transport, which outlives any
+   * one channel. Keyed by channel rather than by consumer, so a producer swapped mid-broadcast
+   * keeps the grade on screen.
    */
   useEffect(() => {
-    const anyTransport = state.recvTransportId ?? state.sendTransportId;
-    if (!anyTransport) {
-      setStats(null);
-      previousSample.current = null;
+    if (receivingSlug === null && state.sendTransportId === null) {
       return;
     }
 
+    let stopped = false;
     const sample = async () => {
       const active = session.current;
-      const transport = active?.transports.recv ?? active?.transports.send;
-      if (!transport || transport.closed) {
+      const source =
+        receivingSlug === null ? active?.transports.send : active?.consumers.get(receivingSlug);
+      if (!source || source.closed) {
         return;
       }
       // A paused producer sends nothing, so the remote report's loss fraction describes the
@@ -174,8 +173,8 @@ export function useMedia(socket: SocketClient | null) {
         return;
       }
 
-      const report = await transport.getStats().catch(() => null);
-      if (!report) {
+      const report = await source.getStats().catch(() => null);
+      if (!report || stopped || source.closed) {
         return;
       }
 
@@ -196,8 +195,13 @@ export function useMedia(socket: SocketClient | null) {
 
     void sample();
     const timer = setInterval(() => void sample(), STATS_POLL_MS);
-    return () => clearInterval(timer);
-  }, [state.recvTransportId, state.sendTransportId]);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      setStats(null);
+      previousSample.current = null;
+    };
+  }, [receivingSlug, state.sendTransportId]);
 
   const ensureSession = useCallback(async (): Promise<Session> => {
     if (session.current) {
@@ -222,7 +226,6 @@ export function useMedia(socket: SocketClient | null) {
           iceRecoveryAttempts: {},
           iceRecoveryTimers: {},
           iceConnectedOnce: {},
-          pendingConsumers: new Map(),
         };
         session.current = created;
         setState((prev) => ({ ...prev, deviceLoaded: true }));
@@ -303,6 +306,9 @@ export function useMedia(socket: SocketClient | null) {
           active.producer = undefined;
         } else {
           active.consumers.clear();
+          // A consume in flight belongs to the transport just closed. Left in place, the request
+          // made for the replacement would join it and fail with it.
+          consumerRequests.clear();
         }
         try {
           // Before the state that re-opens it, not after: the server permits one transport
@@ -437,7 +443,7 @@ export function useMedia(socket: SocketClient | null) {
       armIceRecovery(transport.connectionState as TransportConnectionState);
       return transport;
     },
-    [ensureSession, socket],
+    [consumerRequests, ensureSession, socket],
   );
 
   const startProducing = useCallback(
@@ -585,35 +591,6 @@ export function useMedia(socket: SocketClient | null) {
     [],
   );
 
-  /**
-   * One in-flight consume per channel. Both callers re-enter while the first is still
-   * awaiting: their driving effect depends on the consumers map, which a close mutates
-   * synchronously.
-   */
-  const trackPending = useCallback(
-    (slug: string, start: () => Promise<MediaStreamTrack>): Promise<MediaStreamTrack> => {
-      const started = session.current?.pendingConsumers.get(slug);
-      if (started) {
-        return started;
-      }
-
-      const pending = start();
-      const active = session.current;
-      if (active) {
-        active.pendingConsumers.set(slug, pending);
-        void pending
-          .catch(() => {})
-          .finally(() => {
-            if (session.current === active) {
-              active.pendingConsumers.delete(slug);
-            }
-          });
-      }
-      return pending;
-    },
-    [],
-  );
-
   /** The negotiation both a first consume and a swap share; the consumer arrives paused. */
   const negotiateConsumer = useCallback(
     async (
@@ -636,15 +613,22 @@ export function useMedia(socket: SocketClient | null) {
 
   const startConsuming = useCallback(
     (slug: string): Promise<MediaStreamTrack> =>
-      trackPending(slug, async () => {
+      consumerRequests.request(slug, async (request) => {
         const transport = await ensureTransport('recv');
         const active = session.current;
+        const stillWanted = () => !request.withdrawn && session.current === active;
         if (!socket || !active) {
           throw new Error(SUPERSEDED);
         }
 
+        // Negotiated even when already withdrawn: a transport connects only on its first
+        // consume, and one left unconnected would start ICE recovery with nothing wrong.
         const api = signalling(socket);
         const { consumer, producerId } = await negotiateConsumer(slug, active, transport, api);
+        if (!stillWanted()) {
+          discardConsumer(consumer, api);
+          throw new Error(SUPERSEDED);
+        }
         active.consumers.set(slug, consumer);
         setState((prev) => consumerOpened(prev, slug, consumer.id));
         setConsumedProducers((prev) => ({ ...prev, [slug]: producerId }));
@@ -653,14 +637,26 @@ export function useMedia(socket: SocketClient | null) {
 
         // Resumed only once the track is in hand, per the server creating it paused: RTP
         // arriving before the decoder is ready is the usual cause of artefacts at join.
-        await api.resumeConsumer(consumer.id);
+        await api.resumeConsumer(consumer.id).catch((cause) => {
+          // A stop during the resume closes the consumer, and the server then refuses to
+          // resume it; that refusal is the stop working, not a failed listen.
+          if (stillWanted()) {
+            throw cause;
+          }
+        });
+        if (!stillWanted()) {
+          discardConsumer(consumer, api);
+          throw new Error(SUPERSEDED);
+        }
         return consumer.track;
       }),
-    [ensureTransport, negotiateConsumer, socket, trackPending],
+    [consumerRequests, ensureTransport, negotiateConsumer, socket],
   );
 
   const stopConsuming = useCallback(
     async (slug: string) => {
+      // Before anything else: a negotiation still in flight has no consumer to close yet.
+      consumerRequests.withdraw(slug);
       const active = session.current;
       const consumer = active?.consumers.get(slug);
       if (!active || !consumer || !socket) {
@@ -675,7 +671,7 @@ export function useMedia(socket: SocketClient | null) {
       });
       await signalling(socket).closeConsumer(consumer.id);
     },
-    [socket],
+    [consumerRequests, socket],
   );
 
   /**
@@ -686,7 +682,7 @@ export function useMedia(socket: SocketClient | null) {
    */
   const swapConsumer = useCallback(
     (slug: string, outgoing: string): Promise<MediaStreamTrack> =>
-      trackPending(slug, async () => {
+      consumerRequests.request(slug, async () => {
         const transport = await ensureTransport('recv');
         const active = session.current;
         if (!socket || !active) {
@@ -702,22 +698,26 @@ export function useMedia(socket: SocketClient | null) {
         const api = signalling(socket);
         const { consumer, producerId } = await negotiateConsumer(slug, active, transport, api);
         if (!stillSwapping()) {
-          consumer.close();
+          discardConsumer(consumer, api);
           throw new Error(SUPERSEDED);
         }
 
         watchConsumerTrack(consumer.track, slug);
-        await api.resumeConsumer(consumer.id);
+        await api.resumeConsumer(consumer.id).catch((cause) => {
+          discardConsumer(consumer, api);
+          throw cause;
+        });
         // Re-checked after the resume: a stop landing during it means the guest wants no
         // audio at all, and adopting the replacement now would start some.
         if (!stillSwapping()) {
-          consumer.close();
-          void api.closeConsumer(consumer.id).catch(() => {});
+          discardConsumer(consumer, api);
           throw new Error(SUPERSEDED);
         }
 
         active.consumers.set(slug, consumer);
         previous.close();
+        // The counters are per consumer; differencing across two would grade neither.
+        previousSample.current = null;
         setState((prev) => consumerOpened(prev, slug, consumer.id));
         setConsumedProducers((prev) => ({ ...prev, [slug]: producerId }));
         // Fire and forget: the swap has already succeeded here, and reporting a failed
@@ -727,7 +727,7 @@ export function useMedia(socket: SocketClient | null) {
           .catch((cause) => logError('media: could not release the replaced consumer', cause));
         return consumer.track;
       }),
-    [ensureTransport, negotiateConsumer, socket, trackPending],
+    [consumerRequests, ensureTransport, negotiateConsumer, socket],
   );
 
   return {
@@ -747,6 +747,16 @@ export function useMedia(socket: SocketClient | null) {
     swapConsumer,
     release: releaseSession,
   };
+}
+
+/**
+ * Closes a consumer nobody adopted, on both ends. The transport outlives the channel, so the
+ * server would otherwise keep it — and keep counting its guest as listening once resumed. Not
+ * awaited: the request reaches the server ahead of anything sent after it.
+ */
+function discardConsumer(consumer: types.Consumer, api: ReturnType<typeof signalling>): void {
+  consumer.close();
+  void api.closeConsumer(consumer.id).catch(() => {});
 }
 
 /** Often enough that a line going bad shows up within a sentence, cheap enough to ignore. */

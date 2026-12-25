@@ -7,7 +7,7 @@ Rules local to the web app. Repo-wide rules, the socket protocol, media recovery
 - Vite 8 + React 19 SPA, TanStack Router with file-based routing: a file under `src/routes/` is a route. Nest routes as directories (`routes/admin/_shell/events/$id.tsx`); a directory's layout is its `route.tsx`. `routeTree.gen.ts` is generated, committed and excluded from Biome.
 - `tsconfig.json` must not declare `baseUrl`.
 - `src/api` is web-only (same-origin base path, credentials); mobile shares its shape, not the module.
-- `src/lib/socket.ts` exports `connectSocket(auth)`, not a singleton: the handshake carries the event PIN, so one socket per page.
+- `src/lib/socket.ts` exports `connectSocket(auth)`, not a singleton: the handshake carries the event PIN. `useSocket` has two callers: `EventSessionProvider` (one guest socket per event) and `SpeakerChannel` (its own).
 - `routes/admin/route.tsx` is the session guard alone. Header, width limit and version footer are the pathless `routes/admin/_shell.tsx`; an admin page goes under `_shell/` unless it fills the window, as the print editor does.
 - Components are filed by flow: `components/guest`, `speaker`, `admin`, `auth`, `print`. Anything used by more than one flow lives at `components/` root (`logo-lockup.tsx`, `PlayTarget`, `LevelMeter`, `LiveDot`, `LiveBadge`, `AppHeader`, `ConnectionLine`, `ConfirmDialog`, `MICRO_LABEL`, `Pin`, `ResponsiveSurface`, `EventShareCard`, `ShareEventDialog`, `CopyButton`, `ThemeMenuItem`). The second flow needing a component moves it to root rather than importing across. None of it is a `packages/client-core` candidate. `print` is the admin flow's own subfolder, so it and `admin` import from each other.
 - One non-trivial product component per `.tsx` file (screens, stateful forms, mutation owners, reusable views), even with one importer. Small private render helpers and small compound families may stay together. No feature barrel files.
@@ -65,6 +65,11 @@ Procedure for a new value: `docs/solutions/conventions/design-values-onto-the-sc
 
 ## Guest listener
 
+- `routes/events/$pin/route.tsx` mounts `EventSessionProvider`, which owns the guest's socket, media session and sent reports until the guest leaves the event. Pages read them through context and never call `useSocket` or `useMedia`.
+- A guest page calls `useEnterEventSession` once its own request has succeeded. That confirms the PIN, which opens the socket, and replaces a connection that ended for good or whose media recovery gave up. The provider never fetches: a mistyped PIN would count twice against the rate limit.
+- A truthy `speaker_code` in the URL keeps the guest connection closed, because the layout route also wraps the studio.
+- `ListenerRoom` stops its channel on unmount: the media session outlives the page, so leaving closes the consumer no other way. A stop withdraws a consume still being negotiated, and the next play on that channel waits for it to settle (`lib/media/consumer-requests.ts`).
+- Mute changes reach only guests inside the channel, so a held status goes stale after leaving. A page reads liveness and mute through `lib/guest-channel-status.ts`, never straight from `channelStatuses`.
 - Guest screens have no audio settings or output/volume readout; playback uses system output and the element's default volume.
 - The listener target is disabled until a producer exists. It uses `PlayTarget`'s 180px icon-only presentation (54px glyph, accessible label); speakers keep visible labels.
 - An unexpected close during active playback keeps only a 30-second deadline-backed hold; deliberate end, expiry or link loss clears it at once.

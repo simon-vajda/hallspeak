@@ -49,5 +49,5 @@ function ChannelPage() {
     return <SpeakerChannel view={view} speakerCode={speakerCode} />;
   }
 
-  return <ListenerChannel view={view} />;
+  return <ListenerChannel key={view.channel.slug} view={view} />;
 }

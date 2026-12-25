@@ -38,11 +38,11 @@ Play a second, silent media file beside the real audio, only while the guest wan
 bytes.fill(128, HEADER_BYTES);
 ```
 
-`apps/web/src/components/guest/listener-room.tsx` renders it as a separate looping element beside the WebRTC one (`<audio ref={carrierAudio} loop preload="auto" className="hidden" />`, line 444). `startListening` calls `playCarrier()` (line 155), `pauseListening` calls `pauseCarrier()` (line 172), and an effect keeps the carrier in step with the reconciled intent (lines 189-196). Real audio stays on the WebRTC element.
+`apps/web/src/components/guest/listener-room.tsx` renders it as a separate looping element beside the WebRTC one (`<audio ref={carrierAudio} loop preload="auto" className="hidden" />`, line 410). `startListening` calls `playCarrier()` (line 136), `pauseListening` calls `pauseCarrier()` (line 153), and an effect keeps the carrier in step with the reconciled intent (lines 171-177). Real audio stays on the WebRTC element.
 
 Media Session then describes live content rather than the loop. `apps/web/src/lib/audio/use-listener-media-session.ts:81-85` sets the position state's `duration` to `Number.POSITIVE_INFINITY`, asking supporting system interfaces for a live, non-seekable presentation instead of a six-second scrubber.
 
-The carrier also carries the interruption signal. In `apps/web/src/lib/audio/use-media-session-carrier.ts`, a `pause` event nobody asked for calls `onInterrupted` (lines 37-43), which the listener room wires to `pauseListening` (line 96):
+The carrier also carries the interruption signal. In `apps/web/src/lib/audio/use-media-session-carrier.ts`, a `pause` event nobody asked for calls `onInterrupted` (lines 37-43), which the listener room wires to `pauseListening` (line 92):
 
 ```ts
 const paused = () => {
