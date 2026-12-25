@@ -170,8 +170,9 @@ export function SpeakerStudio({
         return;
       }
       try {
-        await startProducing(channel.slug, outputTrack, paused);
-        producedTrack.current = outputTrack;
+        const producer = await startProducing(channel.slug, outputTrack, paused);
+        // An already open producer may carry an earlier track than the one asked for.
+        producedTrack.current = producer.track;
       } catch (cause) {
         // The channel moved on while this was in flight, so there is nothing to retry here.
         if (isClaimMoved(cause)) {
