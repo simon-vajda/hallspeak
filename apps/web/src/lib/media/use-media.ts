@@ -306,6 +306,9 @@ export function useMedia(socket: SocketClient | null) {
           active.producer = undefined;
         } else {
           active.consumers.clear();
+          // A consume in flight belongs to the transport just closed. Left in place, the request
+          // made for the replacement would join it and fail with it.
+          consumerRequests.clear();
         }
         try {
           // Before the state that re-opens it, not after: the server permits one transport
@@ -440,7 +443,7 @@ export function useMedia(socket: SocketClient | null) {
       armIceRecovery(transport.connectionState as TransportConnectionState);
       return transport;
     },
-    [ensureSession, socket],
+    [consumerRequests, ensureSession, socket],
   );
 
   const startProducing = useCallback(

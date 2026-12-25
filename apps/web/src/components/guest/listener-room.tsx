@@ -248,7 +248,8 @@ export function ListenerRoom({
       incomingProducerId,
     });
     for (const slug of plan.close) {
-      void stopConsuming(slug);
+      // Only telling the server can fail, and a socket that is already gone is the usual reason.
+      void stopConsuming(slug).catch(() => {});
     }
 
     const attach = (requestedSlug: string, track: MediaStreamTrack) => {
@@ -316,7 +317,6 @@ export function ListenerRoom({
   stopConsumingRef.current = stopConsuming;
   useEffect(
     () => () => {
-      // Only telling the server can fail, and a socket that is already gone is the usual reason.
       void stopConsumingRef.current(channel.slug).catch(() => {});
     },
     [channel.slug],
