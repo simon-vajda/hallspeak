@@ -608,10 +608,12 @@ export function useMedia(socket: SocketClient | null) {
         const transport = await ensureTransport('recv');
         const active = session.current;
         const stillWanted = () => !request.withdrawn && session.current === active;
-        if (!socket || !active || !stillWanted()) {
+        if (!socket || !active) {
           throw new Error(SUPERSEDED);
         }
 
+        // Negotiated even when already withdrawn: a transport connects only on its first
+        // consume, and one left unconnected would start ICE recovery with nothing wrong.
         const api = signalling(socket);
         const { consumer, producerId } = await negotiateConsumer(slug, active, transport, api);
         if (!stillWanted()) {

@@ -23,7 +23,6 @@ export function ListenerChannel({ view }: { view: PublicChannelView }) {
       return;
     }
     let cancelled = false;
-    setJoinFailed(false);
     void joinChannel(slug, view.channel.online).then(
       () => {
         if (!cancelled) {
@@ -38,6 +37,9 @@ export function ListenerChannel({ view }: { view: PublicChannelView }) {
     );
     return () => {
       cancelled = true;
+      // A replaced socket rejects its pending join before this runs, and that failure says
+      // nothing about the connection that follows.
+      setJoinFailed(false);
       leaveChannel(slug);
     };
   }, [socket, status, slug, view.channel.online, joinChannel, leaveChannel]);

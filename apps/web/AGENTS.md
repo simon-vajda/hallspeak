@@ -68,8 +68,8 @@ Procedure for a new value: `docs/solutions/conventions/design-values-onto-the-sc
 - `routes/events/$pin/route.tsx` mounts `EventSessionProvider`, which owns the guest's socket, media session and sent reports until the guest leaves the event. Pages read them through context and never call `useSocket` or `useMedia`.
 - A guest page calls `useEnterEventSession` once its own request has succeeded. That confirms the PIN, which opens the socket, and replaces a connection that ended for good or whose media recovery gave up. The provider never fetches: a mistyped PIN would count twice against the rate limit.
 - A truthy `speaker_code` in the URL keeps the guest connection closed, because the layout route also wraps the studio.
-- `ListenerRoom` stops its channel on unmount; nothing else closes that consumer. A stop withdraws a consume still being negotiated, and the next play on that channel waits for it to settle (`lib/media/consumer-requests.ts`).
-- Mute changes reach only guests inside the channel, so a held status goes stale after leaving. Read it through `lib/guest-channel-status.ts`, never straight from `channelStatuses`.
+- `ListenerRoom` stops its channel on unmount: the media session outlives the page, so leaving closes the consumer no other way. A stop withdraws a consume still being negotiated, and the next play on that channel waits for it to settle (`lib/media/consumer-requests.ts`).
+- Mute changes reach only guests inside the channel, so a held status goes stale after leaving. A page reads liveness and mute through `lib/guest-channel-status.ts`, never straight from `channelStatuses`.
 - Guest screens have no audio settings or output/volume readout; playback uses system output and the element's default volume.
 - The listener target is disabled until a producer exists. It uses `PlayTarget`'s 180px icon-only presentation (54px glyph, accessible label); speakers keep visible labels.
 - An unexpected close during active playback keeps only a 30-second deadline-backed hold; deliberate end, expiry or link loss clears it at once.
