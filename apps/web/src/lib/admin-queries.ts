@@ -28,15 +28,20 @@ export const eventDetailKey = (id: number) => eventDetailQueryOptions(id).queryK
 
 export const liveKey = () => adminLiveQueryOptions().queryKey;
 
-/** Media state is process memory and moves on its own; nothing invalidates it, so it polls. */
-const LIVE_POLL_MS = 5_000;
+/**
+ * Media state is process memory and moves on its own; nothing invalidates it, so it polls.
+ * Polled rather than pushed over the socket, which authorizes by event PIN: an admin socket
+ * would need its own cookie gate and a disconnect on every way a session ends, while each poll
+ * rechecks the session and reads a small in-memory snapshot.
+ */
+const LIVE_POLL_MS = 2_000;
 
 /**
- * How old the last answer may be before it stops counting as a reading. Three missed polls:
- * long enough that one slow answer is not a blackout, short enough that an organiser does not
- * act on a minute-old picture.
+ * How old the last answer may be before it stops counting as a reading. Fixed rather
+ * than a multiple of the poll interval: long enough that one slow answer is not a blackout,
+ * short enough that an organiser does not act on a minute-old picture.
  */
-const LIVE_STALE_AFTER_MS = LIVE_POLL_MS * 3;
+const LIVE_STALE_AFTER_MS = 15_000;
 
 /**
  * Whether the last answer can still be believed. Query status alone cannot say: a request the

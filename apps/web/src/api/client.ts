@@ -10,7 +10,7 @@ let onUnauthenticated: (() => void) | undefined;
 /**
  * Handed in from main.tsx after the router exists rather than imported: this module cannot
  * reach the router, and invalidating the session query alone would refetch it without
- * re-running any route guard — which is what would leave the five-second live poll failing
+ * re-running any route guard — which is what would leave the admin live poll failing
  * forever instead of redirecting once.
  */
 export function setUnauthenticatedHandler(handler: () => void): void {

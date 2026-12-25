@@ -29,7 +29,7 @@ tags:
 ## Context
 
 The admin surfaces report which channels have an interpreter broadcasting. That reading comes
-from `GET /admin/live`, polled every five seconds (`apps/web/src/lib/admin-queries.ts`,
+from `GET /admin/live`, polled every two seconds (`apps/web/src/lib/admin-queries.ts`,
 `LIVE_POLL_MS`). A poll can be pending, failed, or hung, and the payload's shape makes the
 failure mode invisible: an event or channel that nobody is broadcasting on is simply *absent*
 from the response. An empty index and a dead poll therefore look identical.
@@ -54,7 +54,7 @@ withhold rather than substitute the negative.**
    boolean beside its maps, set from `isLiveReadingFresh(isSuccess, dataUpdatedAt, now)`.
    Freshness is not just "did the last request succeed": a hung poll produces no state change
    at all, so `useAdminLive` ticks a clock on the poll interval and treats a reading older than
-   `LIVE_STALE_AFTER_MS` (three intervals) as unknown. Without that tick the last good answer
+   `LIVE_STALE_AFTER_MS` (fifteen seconds) as unknown. Without that tick the last good answer
    would keep re-rendering as current.
 
 2. **Model the three outcomes as three states, not two plus a flag at each call site.**

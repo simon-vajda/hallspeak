@@ -75,11 +75,11 @@ describe('isLiveReadingFresh', () => {
     expect(isLiveReadingFresh(true, answered, answered + 1_000)).toBe(true);
   });
 
-  it('still believes an answer across one missed poll', () => {
+  it('still believes an answer while a slow poll is outstanding', () => {
     expect(isLiveReadingFresh(true, answered, answered + 9_000)).toBe(true);
   });
 
-  it('stops believing an answer older than three polls', () => {
+  it('stops believing an answer once it is fifteen seconds old', () => {
     // The hung-server case: status stays success and the payload never changes, so age is
     // the only thing that can notice nothing has answered since.
     expect(isLiveReadingFresh(true, answered, answered + 15_000)).toBe(false);
