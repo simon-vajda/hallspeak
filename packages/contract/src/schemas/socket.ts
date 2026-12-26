@@ -197,6 +197,55 @@ export const HandoverState = z.object({
 
 export type HandoverState = z.infer<typeof HandoverState>;
 
+/** What a studio has to know about its own channel that guests must never learn. */
+export const StudioSettings = z.object({
+  hidden: z.boolean(),
+  /** Null when the channel has no AI text. */
+  aiText: z.object({ sourceName: z.string(), targetLanguage: z.string() }).nullable(),
+});
+
+export type StudioSettings = z.infer<typeof StudioSettings>;
+
+/**
+ * Whether the studio is showing its AI text. Strict, because the server reads the channel
+ * from the caller's own authorization and nothing on the wire may name another one.
+ */
+export const AiTextPanelPayload = z.strictObject({ on: z.boolean() });
+
+export const AiTextPanelResponse = z.object({});
+
+/**
+ * Why text is or is not arriving, for the studio that is on air with its panel on. The
+ * reasons are Hallspeak's own: a provider's error codes stop at the server.
+ */
+export const AiTextStatus = z.discriminatedUnion('state', [
+  z.object({ state: z.enum(['waiting', 'starting', 'translating', 'source_muted']) }),
+  z.object({
+    state: z.literal('unavailable'),
+    reason: z.enum(['no_key', 'key_rejected', 'no_credit', 'not_answering']),
+  }),
+]);
+
+export type AiTextStatus = z.infer<typeof AiTextStatus>;
+
+const AiTextColumn = z.object({
+  /** Settled words, to be appended. */
+  final: z.string(),
+  /** Words that may still change, replacing the previous tail. */
+  tail: z.string(),
+});
+
+export const AiTextUpdate = z.object({
+  /** Changes when the provider was reached anew, so words around a break do not run together. */
+  stream: z.int().positive(),
+  original: AiTextColumn,
+  translation: AiTextColumn,
+  /** The language the speaker was last heard in; null until it is known. */
+  language: z.string().nullable(),
+});
+
+export type AiTextUpdate = z.infer<typeof AiTextUpdate>;
+
 /**
  * mediasoup's capability, ICE, DTLS and RTP structures cross the wire as validated but
  * opaque objects: this package compiles with `"types": []` and no DOM and must never

@@ -1,6 +1,8 @@
 // Report and handover vocabulary, without importing the root barrel that pulls in Hono.
 
 export type {
+  AiTextStatus,
+  AiTextUpdate,
   HandoverHolder,
   HandoverRole,
   HandoverState,
@@ -8,6 +10,7 @@ export type {
   ReportCategory,
   ReportResolution,
   ReportRow,
+  StudioSettings,
 } from '../schemas/socket';
 export { LISTENER_HISTORY_WINDOW_MS } from '../schemas/socket';
 export * from './contract';

@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
 import { app } from './app';
+import { startAiText, stopAiText } from './core/ai-text';
 import { startAiSettings } from './core/ai-text/settings';
 import { credentialsPath, isConfigured, startAuth, sweepExpired } from './core/auth';
 import { getChannelById } from './core/channels.service';
@@ -66,6 +67,8 @@ await startMedia({
   probeReflexiveAddress: true,
 });
 
+startAiText(db);
+
 const server = serve({ fetch: app.fetch, hostname: env.HOST, port: env.PORT }, (info) => {
   log.info(
     { host: env.HOST, port: info.port, docs: `http://${env.HOST}:${info.port}/api/docs` },
@@ -105,6 +108,9 @@ function shutdown(signal: NodeJS.Signals): void {
     process.exit(1);
   }, SHUTDOWN_TIMEOUT_MS);
   force.unref();
+
+  // Before the media its streams read from: a stream left open is charged for.
+  stopAiText();
 
   // Rooms and workers first: the worker subprocesses outlive this process if nothing
   // closes them, and there is no later point on this path that could.

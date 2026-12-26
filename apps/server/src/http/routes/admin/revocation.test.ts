@@ -42,7 +42,13 @@ beforeEach(async () => {
   spanish = createChannel(db, event.id, { slug: 'spanish', name: 'Spanish', enabled: true });
 
   published = [];
-  unsubscribe = notifications.subscribe((n) => published.push(n));
+  // Every write announces itself so that studios can reread their settings; what these
+  // tests are about is who loses access.
+  unsubscribe = notifications.subscribe((n) => {
+    if (n.type !== 'channels-changed') {
+      published.push(n);
+    }
+  });
 });
 
 afterEach(async () => {

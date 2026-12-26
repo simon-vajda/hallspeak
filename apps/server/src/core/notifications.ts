@@ -3,7 +3,12 @@
  * the domain entity. Two modules named around "events" with unrelated meanings is a trap.
  */
 
-import type { ReportResolution, ReportRow } from '@hallspeak/contract/socket';
+import type {
+  AiTextStatus,
+  AiTextUpdate,
+  ReportResolution,
+  ReportRow,
+} from '@hallspeak/contract/socket';
 import { logger } from '../lib/log';
 
 const log = logger('notifications');
@@ -78,6 +83,14 @@ export type Notification =
       fromSessionId: string | null;
       toSessionId: string;
     }
+  | {
+      /** An admin changed something about this event's channels that their studios may show. */
+      type: 'channels-changed';
+      eventId: number;
+    }
+  | { type: 'ai-text-key-changed' }
+  | { type: 'ai-text-status'; channelId: number; socketId: string; status: AiTextStatus }
+  | { type: 'ai-text-update'; channelId: number; socketId: string; update: AiTextUpdate }
   | { type: 'peer-evicted'; socketId: string; reason: EvictionReason }
   | { type: 'room-evicted'; eventId: number; reason: EvictionReason };
 

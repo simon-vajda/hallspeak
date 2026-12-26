@@ -7,6 +7,7 @@ import {
   updateChannel,
 } from '../../../core/channels.service';
 import { revokeChannel, setChannelHidden } from '../../../core/media';
+import { notifications } from '../../../core/notifications';
 import { db } from '../../../db';
 import { AppError } from '../../../lib/problem';
 import { defaultHook } from '../../default-hook';
@@ -50,6 +51,7 @@ export const adminChannelRoutes = new OpenAPIHono({ defaultHook })
     if (updated.enabled === false) {
       revokeChannel(updated.eventId, updated.id, 'access_revoked');
     }
+    notifications.publish({ type: 'channels-changed', eventId: updated.eventId });
     return c.json(toAdminChannel(updated), 200);
   })
 
@@ -63,6 +65,7 @@ export const adminChannelRoutes = new OpenAPIHono({ defaultHook })
     // hear that the broadcast ended.
     revokeChannel(channel.eventId, channel.id, 'access_revoked');
     deleteChannel(db, id);
+    notifications.publish({ type: 'channels-changed', eventId: channel.eventId });
     return c.body(null, 204);
   })
 

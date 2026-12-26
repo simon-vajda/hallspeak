@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { logger } from '../../lib/log';
 import { writePrivateJson } from '../../lib/private-file';
+import { notifications } from '../notifications';
 import type { AiTextProviderId } from './provider';
 
 const log = logger('ai-text');
@@ -47,6 +48,7 @@ function write(next: z.infer<typeof Stored>): void {
   }
   writePrivateJson(file, next);
   stored = next;
+  notifications.publish({ type: 'ai-text-key-changed' });
 }
 
 /** What the admin may see. */
