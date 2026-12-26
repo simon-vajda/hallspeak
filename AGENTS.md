@@ -24,7 +24,7 @@ Deferred from the rename to Hallspeak: standing up `open.hallspeak.app` with its
 
 Non-blocking follow-ups: automated `/data` backup and a pre-flight "someone is waiting" signal. That signal needs channel-room membership and a new concept — do not relax the meaning of `Listening`, because a guest waiting on an offline Channel allocates nothing server-side.
 
-Settings storage: mobile appearance is device-local (see mobile file); the wording of venue prints and whether the AI text panel is shown are browser-local (see web file); provider keys are server-wide in `DATA_DIR/ai.json` (see server file); an event's AI text context and a channel's Hidden and AI text setup are columns. Record further decisions here.
+Settings storage: mobile appearance is device-local (see mobile file); the wording of venue prints and whether the AI text panel and its original text are shown are browser-local (see web file); provider keys are server-wide in `DATA_DIR/ai.json` (see server file); an event's AI text context and a channel's Hidden and AI text setup are columns. Record further decisions here.
 
 ## Layout
 

@@ -1,10 +1,12 @@
 import type { AiTextState } from '@hallspeak/client-core/channel';
 import type { AiTextStatus, StudioSettings } from '@hallspeak/contract/socket';
 import { LoaderCircle } from 'lucide-react';
+import { useState } from 'react';
 import { MICRO_LABEL } from '@/components/micro-label';
 import { AiTextColumn } from '@/components/speaker/ai-text-column';
 import { Switch } from '@/components/ui/switch';
 import { aiTextCopy, aiTextOffNote } from '@/lib/ai-text-copy';
+import { readAiTextOriginalShown, writeAiTextOriginalShown } from '@/lib/ai-text-preference';
 import { languageName } from '@/lib/ai-text-setup';
 import { cn } from '@/lib/utils';
 
@@ -13,30 +15,31 @@ const TONES = {
     text: 'text-live-on-muted',
     title: '',
     border: 'border-border',
-    note: 'border-transparent text-muted-foreground',
+    fault: '',
   },
   neutral: {
     text: 'text-muted-foreground',
     title: '',
     border: 'border-foreground/22',
-    note: 'border-transparent bg-background',
+    fault: '',
   },
   warn: {
     text: 'text-warn-on-muted',
     title: 'text-warn-on-muted',
     border: 'border-warn-border',
-    note: 'border-warn-border bg-warn-muted text-warn-on-muted',
+    fault: 'bg-warn-muted text-warn-on-muted',
   },
   destructive: {
     text: 'text-destructive',
     title: 'text-destructive',
     border: 'border-destructive-border',
-    note: 'border-destructive-border bg-destructive-muted text-destructive',
+    fault: 'bg-destructive-muted text-destructive',
   },
 } as const;
 
 /** One height for every state but off, so that the panels below stay where they are. */
-const BODY = 'mt-3.5 h-124.25 lg:h-86.5';
+const BODY = 'mt-3.5 h-66 lg:h-60';
+const BODY_WITH_ORIGINAL = 'mt-3.5 h-92.5 lg:h-60';
 
 export function AiTextPanel({
   setup,
@@ -52,6 +55,9 @@ export function AiTextPanel({
   status: AiTextStatus | null;
   text: AiTextState;
 }) {
+  const [showOriginal, setShowOriginal] = useState(readAiTextOriginalShown);
+  const body = showOriginal ? BODY_WITH_ORIGINAL : BODY;
+  const textSize = showOriginal ? 'text-body-lg' : 'text-lg/normal lg:text-xl/normal';
   const copy = aiTextCopy(status, setup.sourceName);
   const tone = TONES[copy.tone];
   const language = languageName(setup.targetLanguage);
@@ -80,7 +86,7 @@ export function AiTextPanel({
       {on && !hasText ? (
         <div
           className={cn(
-            BODY,
+            body,
             'flex flex-col items-center justify-center gap-1 rounded-md border border-dashed p-6 text-center',
             tone.border,
           )}
@@ -96,38 +102,59 @@ export function AiTextPanel({
       ) : null}
 
       {on && hasText ? (
-        <div className={cn(BODY, 'flex flex-col gap-2')}>
-          <div className="grid min-h-0 flex-1 grid-rows-2 rounded-md bg-background lg:grid-cols-2 lg:grid-rows-1">
-            <AiTextColumn
-              heading="Original"
-              label="Original text"
-              language={text.language ?? undefined}
-              text={text.original}
-              changing={changing}
-            />
+        <div className={cn(body, 'flex flex-col rounded-md bg-background')}>
+          <div
+            className={cn(
+              'grid min-h-0 flex-1',
+              showOriginal && 'grid-rows-2 lg:grid-cols-2 lg:grid-rows-1',
+            )}
+          >
+            {showOriginal ? (
+              <AiTextColumn
+                heading="Original"
+                label="Original text"
+                language={text.language ?? undefined}
+                text={text.original}
+                textSize={textSize}
+                changing={changing}
+                className="border-b border-border lg:border-r lg:border-b-0"
+              />
+            ) : null}
             <AiTextColumn
               heading={language}
               label="Translation"
               language={setup.targetLanguage}
               text={text.translation}
+              textSize={textSize}
               changing={changing}
-              className="border-t border-border lg:border-t-0 lg:border-l"
+              action={
+                <button
+                  type="button"
+                  className="relative z-10 -mx-2.5 min-h-touch shrink-0 cursor-pointer px-2.5 text-meta font-semibold text-muted-foreground hover:text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 lg:min-h-0"
+                  onClick={() => {
+                    setShowOriginal(!showOriginal);
+                    writeAiTextOriginalShown(!showOriginal);
+                  }}
+                >
+                  {showOriginal ? 'Hide original' : 'Show original'}
+                </button>
+              }
             />
           </div>
-          <p
-            aria-live="polite"
-            className={cn(
-              'flex min-h-14.5 items-center rounded-sm border px-3.5 py-1.5 text-note leading-[1.4] lg:min-h-10.5',
-              tone.note,
-            )}
-          >
-            <span>
-              {copy.beside.lead === null ? null : (
-                <strong className="font-semibold">{copy.beside.lead} </strong>
-              )}
-              {copy.beside.note}
-            </span>
-          </p>
+          <div aria-live="polite">
+            {copy.fault ? (
+              <p
+                className={cn(
+                  'flex min-h-14.5 items-center rounded-b-md px-4 py-1.5 text-note leading-[1.4] lg:min-h-10.5',
+                  tone.fault,
+                )}
+              >
+                <span>
+                  <strong className="font-semibold">{copy.fault.lead}</strong> {copy.fault.note}
+                </span>
+              </p>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </section>

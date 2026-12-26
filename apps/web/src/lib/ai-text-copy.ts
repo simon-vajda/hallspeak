@@ -2,12 +2,13 @@ import type { AiTextStatus } from '@hallspeak/contract/socket';
 
 type Tone = 'live' | 'neutral' | 'warn' | 'destructive';
 
-/** One state of the panel, said three ways: beside the switch, in place of text, under text. */
+/** One state of the panel: beside the switch, in place of text, and under text if it is a fault. */
 export interface AiTextCopy {
   tone: Tone;
   label: string;
   empty: { title: string; note: string };
-  beside: { lead: string | null; note: string };
+  /** Null where the label says enough once there is text. */
+  fault: { lead: string; note: string } | null;
 }
 
 type StatusKey =
@@ -16,11 +17,12 @@ type StatusKey =
 
 const UNAVAILABLE = 'Unavailable';
 const AUDIO_SAFE = 'Audio is not affected.';
+const MACHINE_TEXT = 'It is machine text, so names and numbers can be wrong.';
 
 function starting(source: string): AiTextCopy['empty'] {
   return {
     title: 'Starting…',
-    note: `${source} is on air. The first words can take a few seconds.`,
+    note: `${source} is on air. The first words can take a few seconds. ${MACHINE_TEXT}`,
   };
 }
 
@@ -30,36 +32,30 @@ const COPY: Record<StatusKey, (source: string) => AiTextCopy> = {
     label: 'Waiting for source',
     empty: {
       title: `Waiting for ${source} to go on air`,
-      note: 'Text appears here by itself once the speaker’s channel is live. There is nothing to press.',
+      note: `Text appears here by itself. ${MACHINE_TEXT}`,
     },
-    beside: {
-      lead: `${source} went off air.`,
-      note: 'This text stays until you close or reload the studio.',
-    },
+    fault: null,
   }),
   starting: (source) => ({
     tone: 'neutral',
     label: 'Starting…',
     empty: starting(source),
-    beside: { lead: 'Starting again…', note: 'The first words can be late or missing.' },
+    fault: null,
   }),
   translating: (source) => ({
     tone: 'live',
     label: 'Translating',
     empty: starting(source),
-    beside: { lead: null, note: 'Machine text. Names and numbers can be wrong.' },
+    fault: null,
   }),
   source_muted: (source) => ({
     tone: 'neutral',
     label: 'Source muted',
     empty: {
       title: `${source} is muted`,
-      note: 'Text starts by itself when the speaker’s channel is unmuted.',
+      note: `Text starts by itself when the speaker’s channel is unmuted. ${MACHINE_TEXT}`,
     },
-    beside: {
-      lead: `${source} is muted.`,
-      note: 'Text continues by itself when it is unmuted.',
-    },
+    fault: null,
   }),
   not_answering: () => ({
     tone: 'warn',
@@ -68,7 +64,7 @@ const COPY: Record<StatusKey, (source: string) => AiTextCopy> = {
       title: 'The translation service is not answering',
       note: `Trying again by itself. ${AUDIO_SAFE}`,
     },
-    beside: {
+    fault: {
       lead: 'The translation service is not answering.',
       note: `Trying again by itself. ${AUDIO_SAFE}`,
     },
@@ -80,7 +76,7 @@ const COPY: Record<StatusKey, (source: string) => AiTextCopy> = {
       title: 'The translation service rejected the key',
       note: `The admin has to replace it in AI settings. ${AUDIO_SAFE}`,
     },
-    beside: {
+    fault: {
       lead: 'The translation service rejected the key.',
       note: `The admin has to replace it. ${AUDIO_SAFE}`,
     },
@@ -92,7 +88,7 @@ const COPY: Record<StatusKey, (source: string) => AiTextCopy> = {
       title: 'No provider key is saved',
       note: `The admin has to add one in AI settings. ${AUDIO_SAFE}`,
     },
-    beside: {
+    fault: {
       lead: 'No provider key is saved.',
       note: `The admin has to add one in AI settings. ${AUDIO_SAFE}`,
     },
@@ -104,7 +100,7 @@ const COPY: Record<StatusKey, (source: string) => AiTextCopy> = {
       title: 'The translation account is out of credit',
       note: `The admin has to add credit with the provider. ${AUDIO_SAFE}`,
     },
-    beside: {
+    fault: {
       lead: 'The translation account is out of credit.',
       note: `The admin has to add credit. ${AUDIO_SAFE}`,
     },
@@ -115,8 +111,11 @@ const COPY: Record<StatusKey, (source: string) => AiTextCopy> = {
 const UNKNOWN: AiTextCopy = {
   tone: 'neutral',
   label: 'Connecting…',
-  empty: { title: 'Connecting…', note: 'Text appears here once the studio is connected.' },
-  beside: { lead: 'Connecting…', note: 'Text continues once the studio is connected.' },
+  empty: {
+    title: 'Connecting…',
+    note: `Text appears here once the studio is connected. ${MACHINE_TEXT}`,
+  },
+  fault: null,
 };
 
 export function aiTextCopy(status: AiTextStatus | null, source: string): AiTextCopy {
@@ -127,5 +126,5 @@ export function aiTextCopy(status: AiTextStatus | null, source: string): AiTextC
 }
 
 export function aiTextOffNote(language: string): string {
-  return `Shows what the speaker is saying, in the original and in ${language}.`;
+  return `Shows what the speaker is saying, in ${language}. It is machine text and can be wrong.`;
 }
