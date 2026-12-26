@@ -13,6 +13,7 @@ import { revokeEvent } from '../../../core/media';
 import { db } from '../../../db';
 import { isUniqueViolation } from '../../../db/errors';
 import type { EventRow } from '../../../db/schema';
+import { AppError } from '../../../lib/problem';
 import { defaultHook } from '../../default-hook';
 import { toAdminChannel } from '../../mappers/channels.mapper';
 import { toAdminEvent } from '../../mappers/events.mapper';
@@ -100,6 +101,9 @@ export const adminEventRoutes = new OpenAPIHono({ defaultHook })
     try {
       return c.json(toAdminChannel(createChannel(db, id, c.req.valid('json'))), 201);
     } catch (err) {
+      if (err instanceof AppError) {
+        return c.json({ code: err.code, message: err.message }, 400);
+      }
       // The composite unique on (event_id, slug) is the check: a pre-read would race it.
       if (!isUniqueViolation(err)) {
         throw err;

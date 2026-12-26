@@ -8,6 +8,7 @@ import { generatePin } from './codes';
 export interface EventInput {
   name: string;
   description?: string | null;
+  aiTextContext?: string | null;
   enabled?: boolean;
 }
 export type EventPatch = Partial<EventInput>;
@@ -38,6 +39,10 @@ export function getEventById(db: Db, id: number): EventRow | undefined {
 
 const CODE_ATTEMPTS = 10;
 
+function nullIfBlank(text: string | null | undefined): string | null | undefined {
+  return text?.trim() === '' ? null : text;
+}
+
 /** `generate` is a parameter purely so the collision retry is reachable in a test. */
 export function createEvent(
   db: Db,
@@ -53,6 +58,7 @@ export function createEvent(
           pin: generate(),
           name: input.name,
           description: input.description ?? null,
+          aiTextContext: nullIfBlank(input.aiTextContext) ?? null,
           enabled: input.enabled ?? false,
           createdAt: now,
           updatedAt: now,
@@ -71,7 +77,11 @@ export function createEvent(
 export function updateEvent(db: Db, id: number, patch: EventPatch): EventRow | undefined {
   return db
     .update(events)
-    .set({ ...patch, updatedAt: Date.now() })
+    .set({
+      ...patch,
+      aiTextContext: nullIfBlank(patch.aiTextContext),
+      updatedAt: Date.now(),
+    })
     .where(eq(events.id, id))
     .returning()
     .get();

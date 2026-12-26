@@ -62,6 +62,41 @@ describe('PATCH /admin/channels/{id}', () => {
   });
 });
 
+describe('PATCH /admin/channels/{id} hidden and AI text', () => {
+  function seedPair() {
+    const event = createEvent(db, { name: 'Sunday' });
+    const source = createChannel(db, event.id, { slug: 'original', name: 'Original' });
+    const target = createChannel(db, event.id, { slug: 'english', name: 'English' });
+    return { source, target };
+  }
+
+  it('stores and returns the setup, and clears it when the channel is hidden', async () => {
+    const { source, target } = seedPair();
+    const aiText = { sourceChannelId: source.id, targetLanguage: 'en' };
+
+    const set = await patch(`/admin/channels/${target.id}`, { aiText });
+    expect(set.status).toBe(200);
+    expect(await set.json()).toMatchObject({ hidden: false, aiText });
+
+    const hidden = await patch(`/admin/channels/${target.id}`, { hidden: true });
+    expect(await hidden.json()).toMatchObject({ hidden: true, aiText: null });
+  });
+
+  it('answers 400 when the combination or the source is not allowed', async () => {
+    const { source, target } = seedPair();
+
+    for (const body of [
+      { hidden: true, aiText: { sourceChannelId: source.id, targetLanguage: 'en' } },
+      { aiText: { sourceChannelId: target.id, targetLanguage: 'en' } },
+      { aiText: { sourceChannelId: source.id, targetLanguage: 'not a code' } },
+    ]) {
+      const res = await patch(`/admin/channels/${target.id}`, body);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ code: expect.any(String) });
+    }
+  });
+});
+
 describe('POST /admin/channels/{id}/regenerate-speaker-code', () => {
   it('replaces the code, invalidating the old one immediately', async () => {
     const channel = seedChannel('french');

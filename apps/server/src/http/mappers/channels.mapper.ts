@@ -1,3 +1,4 @@
+import { aiTextSetup } from '../../core/channels.service';
 import { isOnline } from '../../core/media';
 import type { ChannelRow } from '../../db/schema';
 
@@ -9,6 +10,8 @@ export function toAdminChannel(row: ChannelRow) {
     name: row.name,
     speakerCode: row.speakerCode,
     enabled: row.enabled,
+    hidden: row.hidden,
+    aiText: aiTextSetup(row),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

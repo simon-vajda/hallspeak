@@ -305,7 +305,7 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        /** Edit a channel name or its enabled flag — never its slug */
+        /** Edit a channel — never its slug */
         patch: {
             parameters: {
                 query?: never;
@@ -1053,14 +1053,23 @@ export interface components {
             name: string;
             speakerCode: string;
             enabled: boolean;
+            hidden: boolean;
+            aiText: components["schemas"]["AiTextSetup"];
             createdAt: number;
             updatedAt: number;
         };
+        AiTextSetup: {
+            sourceChannelId: number;
+            /** @example en */
+            targetLanguage: string;
+        } | null;
         CreateChannelBody: {
             /** @example english */
             slug: string;
             name: string;
             enabled?: boolean;
+            hidden?: boolean;
+            aiText?: components["schemas"]["AiTextSetup"];
         };
         AdminEventDetail: components["schemas"]["AdminEvent"] & {
             channels: components["schemas"]["AdminChannel"][];
@@ -1071,6 +1080,7 @@ export interface components {
             pin: string;
             name: string;
             description: string | null;
+            aiTextContext: string | null;
             enabled: boolean;
             createdAt: number;
             updatedAt: number;
@@ -1078,6 +1088,7 @@ export interface components {
         CreateEventBody: {
             name: string;
             description?: string | null;
+            aiTextContext?: string | null;
             enabled?: boolean;
         };
         AdminLiveEvent: {
@@ -1094,10 +1105,13 @@ export interface components {
         UpdateChannelBody: {
             name?: string;
             enabled?: boolean;
+            hidden?: boolean;
+            aiText?: components["schemas"]["AiTextSetup"];
         };
         UpdateEventBody: {
             name?: string;
             description?: string | null;
+            aiTextContext?: string | null;
             enabled?: boolean;
         };
         PublicChannelView: {

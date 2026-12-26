@@ -8,6 +8,7 @@ import {
 } from '../../../core/channels.service';
 import { revokeChannel } from '../../../core/media';
 import { db } from '../../../db';
+import { AppError } from '../../../lib/problem';
 import { defaultHook } from '../../default-hook';
 import { toAdminChannel } from '../../mappers/channels.mapper';
 
@@ -24,7 +25,15 @@ const channelNotFound = { code: 'not_found', message: 'No such channel.' } as co
  */
 export const adminChannelRoutes = new OpenAPIHono({ defaultHook })
   .openapi(routes.adminPatchChannel, (c) => {
-    const updated = updateChannel(db, c.req.valid('param').id, c.req.valid('json'));
+    let updated: ReturnType<typeof updateChannel>;
+    try {
+      updated = updateChannel(db, c.req.valid('param').id, c.req.valid('json'));
+    } catch (err) {
+      if (!(err instanceof AppError)) {
+        throw err;
+      }
+      return c.json({ code: err.code, message: err.message }, 400);
+    }
     if (!updated) {
       return c.json(channelNotFound, 404);
     }

@@ -73,6 +73,12 @@
           "enabled": {
             "type": "boolean"
           },
+          "hidden": {
+            "type": "boolean"
+          },
+          "aiText": {
+            "$ref": "#/components/schemas/AiTextSetup"
+          },
           "createdAt": {
             "type": "integer"
           },
@@ -87,8 +93,32 @@
           "name",
           "speakerCode",
           "enabled",
+          "hidden",
+          "aiText",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "AiTextSetup": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "sourceChannelId": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "targetLanguage": {
+            "type": "string",
+            "maxLength": 35,
+            "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$",
+            "example": "en"
+          }
+        },
+        "required": [
+          "sourceChannelId",
+          "targetLanguage"
         ]
       },
       "CreateChannelBody": {
@@ -108,6 +138,12 @@
           },
           "enabled": {
             "type": "boolean"
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "aiText": {
+            "$ref": "#/components/schemas/AiTextSetup"
           }
         },
         "required": [
@@ -157,6 +193,12 @@
               "null"
             ]
           },
+          "aiTextContext": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "enabled": {
             "type": "boolean"
           },
@@ -172,6 +214,7 @@
           "pin",
           "name",
           "description",
+          "aiTextContext",
           "enabled",
           "createdAt",
           "updatedAt"
@@ -191,6 +234,13 @@
               "null"
             ],
             "maxLength": 2000
+          },
+          "aiTextContext": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 5000
           },
           "enabled": {
             "type": "boolean"
@@ -258,6 +308,12 @@
           },
           "enabled": {
             "type": "boolean"
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "aiText": {
+            "$ref": "#/components/schemas/AiTextSetup"
           }
         },
         "additionalProperties": false
@@ -276,6 +332,13 @@
               "null"
             ],
             "maxLength": 2000
+          },
+          "aiTextContext": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 5000
           },
           "enabled": {
             "type": "boolean"
@@ -747,7 +810,7 @@
         "tags": [
           "Admin"
         ],
-        "summary": "Edit a channel name or its enabled flag — never its slug",
+        "summary": "Edit a channel — never its slug",
         "parameters": [
           {
             "schema": {

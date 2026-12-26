@@ -117,7 +117,7 @@ export const adminPatchChannel = createRoute({
   method: 'patch',
   path: '/admin/channels/{id}',
   tags: TAGS,
-  summary: 'Edit a channel name or its enabled flag — never its slug',
+  summary: 'Edit a channel — never its slug',
   request: { params: IdParam, body: body(UpdateChannelBody) },
   responses: guarded({
     200: json(AdminChannel, 'OK'),

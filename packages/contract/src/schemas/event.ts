@@ -1,5 +1,5 @@
 import { z } from '@hono/zod-openapi';
-import { PIN_PATTERN, SLUG_PATTERN } from './patterns';
+import { AI_TEXT_CONTEXT_MAX_LENGTH, PIN_PATTERN, SLUG_PATTERN } from './patterns';
 
 export const Pin = z.string().regex(PIN_PATTERN).openapi({ example: '834912' });
 export const Slug = z.string().min(1).max(40).regex(SLUG_PATTERN).openapi({ example: 'english' });
@@ -30,6 +30,17 @@ export const PublicChannelView = z
   })
   .openapi('PublicChannelView');
 
+export const AiTextSetup = z
+  .object({
+    sourceChannelId: z.int().positive(),
+    targetLanguage: z
+      .string()
+      .max(35)
+      .regex(/^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$/)
+      .openapi({ example: 'en' }),
+  })
+  .openapi('AiTextSetup');
+
 // Admin surfaces key on `id`, never on `pin` or `speakerCode`: those are regenerable,
 // so a page keyed on one moves out from under the admin the moment they regenerate it.
 export const AdminEvent = z
@@ -38,6 +49,7 @@ export const AdminEvent = z
     pin: Pin,
     name: z.string(),
     description: z.string().nullable(),
+    aiTextContext: z.string().nullable(),
     enabled: z.boolean(),
     createdAt: z.int(),
     updatedAt: z.int(),
@@ -52,6 +64,8 @@ export const AdminChannel = z
     name: z.string(),
     speakerCode: z.string(),
     enabled: z.boolean(),
+    hidden: z.boolean(),
+    aiText: AiTextSetup.nullable(),
     createdAt: z.int(),
     updatedAt: z.int(),
   })
@@ -86,6 +100,7 @@ export const CreateEventBody = z
   .object({
     name: z.string().min(1).max(120),
     description: z.string().max(2000).nullish(),
+    aiTextContext: z.string().max(AI_TEXT_CONTEXT_MAX_LENGTH).nullish(),
     enabled: z.boolean().optional(),
   })
   .openapi('CreateEventBody');
@@ -97,6 +112,8 @@ export const CreateChannelBody = z
     slug: Slug,
     name: z.string().min(1).max(120),
     enabled: z.boolean().optional(),
+    hidden: z.boolean().optional(),
+    aiText: AiTextSetup.nullish(),
   })
   .openapi('CreateChannelBody');
 
@@ -106,6 +123,8 @@ export const UpdateChannelBody = z
   .object({
     name: z.string().min(1).max(120).optional(),
     enabled: z.boolean().optional(),
+    hidden: z.boolean().optional(),
+    aiText: AiTextSetup.nullish(),
   })
   .strict()
   .openapi('UpdateChannelBody');
