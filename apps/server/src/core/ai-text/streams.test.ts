@@ -14,7 +14,7 @@ import {
   revokeChannel,
   revokeEvent,
 } from '../media';
-import { fakeMediaControls, goLive, startFakeMedia } from '../media/testing';
+import { failWorker, fakeMediaControls, goLive, startFakeMedia } from '../media/testing';
 import { type Notification, notifications } from '../notifications';
 import { presence } from '../presence';
 import type { AiTextProvider, StreamFailure, TextStreamOptions } from './provider';
@@ -321,6 +321,22 @@ describe('an interrupted source', () => {
     await end(source);
     expect(running()).toEqual([]);
     expect(statusOf('english')).toEqual({ state: 'waiting' });
+  });
+});
+
+describe('a media worker that dies', () => {
+  it('takes the stream with it, and a new one opens once both are on air again', async () => {
+    await translating();
+
+    failWorker();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(running()).toEqual([]);
+
+    await sourceOnAir();
+    expect(opened).toHaveLength(1);
+    await english();
+    expect(running()).toHaveLength(1);
+    expect(opened).toHaveLength(2);
   });
 });
 

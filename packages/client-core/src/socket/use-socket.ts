@@ -223,6 +223,7 @@ export function useSocket(auth: SocketAuth | null, connect: SocketFactory) {
       });
       setReportsKnown(false);
       setAiTextStatus(null);
+      setAiText(interruptAiText);
     });
 
     return () => {
@@ -271,6 +272,11 @@ export function useSocket(auth: SocketAuth | null, connect: SocketFactory) {
         throw new Error('No socket.');
       }
       unwrap(await socket.emitWithAck('ai-text:panel', { on }));
+      // A shared stream runs on for the other studios, so its number alone would not show
+      // that words are missing in between.
+      if (!on) {
+        setAiText(interruptAiText);
+      }
     },
     [socket],
   );

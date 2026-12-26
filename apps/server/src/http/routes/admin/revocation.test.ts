@@ -199,6 +199,27 @@ describe('hiding a channel', () => {
   });
 });
 
+describe('disabling a hidden channel', () => {
+  it('ends the audio before the same write shows the channel again', async () => {
+    await patch(`/admin/channels/${english.id}`, { hidden: true });
+    await broadcast(english.id, 'english', 'speaker-a');
+    const hiddenWhenClosed: Array<boolean | undefined> = [];
+    const stop = notifications.subscribe((n) => {
+      if (n.type === 'producer-closed') {
+        hiddenWhenClosed.push(getChannelById(db, n.channelId)?.hidden);
+      }
+    });
+
+    const res = await patch(`/admin/channels/${english.id}`, { hidden: false, enabled: false });
+    stop();
+
+    expect(await res.json()).toMatchObject({ hidden: false, enabled: false });
+    expect(hiddenWhenClosed).toEqual([true]);
+    expect(isOnline(eventId, english.id)).toBe(false);
+    expect(evictedSockets()).toEqual(['speaker-a']);
+  });
+});
+
 /**
  * Whoever turns a published fact into a message reads from the row whether guests may know
  * the channel, so the row has to be there for the last one.

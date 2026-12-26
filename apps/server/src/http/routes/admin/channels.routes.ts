@@ -18,7 +18,7 @@ import { toAdminChannel } from '../../mappers/channels.mapper';
 const channelNotFound = { code: 'not_found', message: 'No such channel.' } as const;
 
 /**
- * Every write here that takes access away also stops the audio, and an update always does so
+ * Every write here that takes access away also stops the audio, and an update does so
  * *after* the write has committed: the database stays the authority on what is enabled, and the
  * socket layer does the disconnecting from the published fact. Without this, a
  * regenerated speaker code would leave whoever holds the old one broadcasting — which is
@@ -27,6 +27,12 @@ const channelNotFound = { code: 'not_found', message: 'No such channel.' } as co
 export const adminChannelRoutes = new OpenAPIHono({ defaultHook })
   .openapi(routes.adminPatchChannel, (c) => {
     const previous = getChannelById(db, c.req.valid('param').id);
+    // The one write that ends the audio first: once the row stops being hidden, the end of the
+    // broadcast would be announced to guests, who must not learn there was one.
+    const endedWhileHidden = previous?.hidden === true && c.req.valid('json').enabled === false;
+    if (previous && endedWhileHidden) {
+      revokeChannel(previous.eventId, previous.id, 'access_revoked');
+    }
     let updated: ReturnType<typeof updateChannel>;
     try {
       updated = updateChannel(db, c.req.valid('param').id, c.req.valid('json'));
@@ -48,7 +54,7 @@ export const adminChannelRoutes = new OpenAPIHono({ defaultHook })
       );
     }
     // Only disabling revokes; a rename or an enable takes nobody's access away.
-    if (updated.enabled === false) {
+    if (updated.enabled === false && !endedWhileHidden) {
       revokeChannel(updated.eventId, updated.id, 'access_revoked');
     }
     notifications.publish({ type: 'channels-changed', eventId: updated.eventId });

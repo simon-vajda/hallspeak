@@ -34,8 +34,8 @@ function onNewLine(column: AiTextColumnState): AiTextColumnState {
 }
 
 /**
- * The connection went away. The words that had not settled never will, so they stay as they
- * are; stream numbers mean nothing to a server that may have restarted.
+ * This studio stopped receiving, whether or not the stream itself goes on. The words that had
+ * not settled never will here, so they stay as they are, and whatever comes next starts a line.
  */
 export function interruptAiText(state: AiTextState): AiTextState {
   if (state.stream === null) {
