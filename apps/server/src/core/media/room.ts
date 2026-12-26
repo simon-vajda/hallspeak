@@ -30,6 +30,13 @@ export interface ChannelBroadcastStatus {
   incomingProducerId: string | null;
 }
 
+export const OFFLINE: ChannelBroadcastStatus = {
+  online: false,
+  muted: false,
+  producerId: null,
+  incomingProducerId: null,
+};
+
 export interface RoomInit {
   eventId: number;
   router: types.Router;
@@ -137,7 +144,7 @@ export class Room {
   channelStatus(channelId: number): ChannelBroadcastStatus {
     const producer = this.producers.get(channelId);
     if (!producer || producer.closed) {
-      return { online: false, muted: false, producerId: null, incomingProducerId: null };
+      return OFFLINE;
     }
     const incoming = this.incoming.get(channelId);
     return {

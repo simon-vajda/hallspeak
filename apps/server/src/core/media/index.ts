@@ -21,8 +21,9 @@ import { discoverReflexiveAddress } from './reflexive-address';
 import { RoomRegistry } from './registry';
 
 export type { ChannelBroadcastStatus } from './room';
+export { OFFLINE } from './room';
 
-import { type ChannelBroadcastStatus, markClosing, type Room } from './room';
+import { type ChannelBroadcastStatus, markClosing, OFFLINE, type Room } from './room';
 import { type ChannelTap, openTap, type TapHandlers } from './tap';
 import { type WorkerFactory, WorkerPool } from './workers';
 
@@ -249,14 +250,7 @@ export function isOnline(eventId: number, channelId: number): boolean {
 
 /** Current producer existence, pause state and identity, read together so they cannot disagree. */
 export function channelStatus(eventId: number, channelId: number): ChannelBroadcastStatus {
-  return (
-    state?.registry.get(eventId)?.channelStatus(channelId) ?? {
-      online: false,
-      muted: false,
-      producerId: null,
-      incomingProducerId: null,
-    }
-  );
+  return state?.registry.get(eventId)?.channelStatus(channelId) ?? OFFLINE;
 }
 
 /**

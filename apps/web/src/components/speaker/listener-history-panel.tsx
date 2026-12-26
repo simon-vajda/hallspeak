@@ -1,5 +1,5 @@
 import { type AnchoredListenerPoint, listenerChartRows } from '@hallspeak/client-core/channel';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, memo, Suspense, useEffect, useState } from 'react';
 import { MICRO_LABEL } from '@/components/micro-label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSettledFlag, WITHHOLD_GRACE_MS } from '@/lib/use-settled-flag';
@@ -18,7 +18,8 @@ const TICK_MS = 10_000;
 
 const ListenerHistoryFigure = lazy(() => import('./listener-history-figure'));
 
-export function ListenerHistoryPanel({
+/** Memoized because AI text renders the studio several times a second, and a chart is dear. */
+export const ListenerHistoryPanel = memo(function ListenerHistoryPanel({
   history,
   className,
 }: {
@@ -66,7 +67,7 @@ export function ListenerHistoryPanel({
       </div>
     </section>
   );
-}
+});
 
 function WithheldSlot({ settled }: { settled: boolean }) {
   if (!settled) {

@@ -47,7 +47,7 @@ export function SpeakerOnAir({
   mic,
   startedAt,
   guests,
-  aiText,
+  aiTextPanel,
   listeners,
   listenerHistory,
   reports,
@@ -73,7 +73,7 @@ export function SpeakerOnAir({
   startedAt: number | null;
   guests: GuestAccess;
   /** Null when the channel has no AI text. */
-  aiText: ComponentProps<typeof AiTextPanel> | null;
+  aiTextPanel: ComponentProps<typeof AiTextPanel> | null;
   listeners: number | undefined;
   /** This channel's recent counts, or undefined while none has been sent to this studio. */
   listenerHistory: AnchoredListenerPoint[] | undefined;
@@ -168,7 +168,7 @@ export function SpeakerOnAir({
           <div className="mt-4.5 flex flex-col gap-2.5 lg:mt-0 lg:gap-4">
             <ScreenAwakeNotice status={wakeLock} />
             <ListenerReports rows={reports} resolution={reportResolution} known={reportsKnown} />
-            {aiText ? <AiTextPanel {...aiText} /> : null}
+            {aiTextPanel ? <AiTextPanel {...aiTextPanel} /> : null}
             <OnAirStats startedAt={startedAt} listeners={listeners} guests={guests} />
             <InputLevelPanel analyser={mic.analyser} muted={isMuted} />
             <AudioSettings

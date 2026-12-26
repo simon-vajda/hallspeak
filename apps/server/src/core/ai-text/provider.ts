@@ -1,9 +1,12 @@
+import type { AiTextKeyCheck, AiTextProviderId as ProviderId } from '@hallspeak/contract/schemas';
+import type { AiTextUpdate } from '@hallspeak/contract/socket';
+import type { z } from 'zod';
 import type { OpusPacket } from '../media/tap';
 
-export type AiTextProviderId = 'soniox';
+export type AiTextProviderId = z.infer<typeof ProviderId>;
 
 /** `unchecked` means the provider gave no answer, which says nothing about the key. */
-export type KeyCheck = 'accepted' | 'rejected' | 'unchecked';
+export type KeyCheck = z.infer<typeof AiTextKeyCheck>['result'];
 
 /**
  * Why a stream ended by itself.
@@ -19,19 +22,8 @@ export type StreamFailure =
   | 'session_limit'
   | 'temporary';
 
-export interface ColumnText {
-  /** Words that are settled, to be added after the ones before them. */
-  final: string;
-  /** Words that may still change; each update replaces the last tail. */
-  tail: string;
-}
-
-export interface TextUpdate {
-  original: ColumnText;
-  translation: ColumnText;
-  /** The language the speaker was last heard in, or null before the service has said. */
-  language: string | null;
-}
+export type TextUpdate = Omit<AiTextUpdate, 'stream'>;
+export type ColumnText = TextUpdate['original'];
 
 export interface TextStreamOptions {
   apiKey: string;

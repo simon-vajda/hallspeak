@@ -1,4 +1,6 @@
 import type { components } from '@hallspeak/contract/openapi';
+import { LIVENESS_UNKNOWN } from '@/lib/admin-live-warning';
+import { type ChannelBroadcast, plural } from '@/lib/format';
 
 type AdminChannel = components['schemas']['AdminChannel'];
 type SetupChannel = Pick<AdminChannel, 'id' | 'name' | 'aiText'>;
@@ -90,10 +92,14 @@ export function aiTextAvailability(input: {
 }
 
 /** Said before saving, about guests who are listening now. Null when nobody is affected. */
-export function hidingWarning(listeners: number): string | null {
-  if (listeners === 0) {
+export function hidingWarning(broadcast: ChannelBroadcast): string | null {
+  if (broadcast.state === 'withheld') {
+    return `${LIVENESS_UNKNOWN} Saving stops the audio for any guest who is listening.`;
+  }
+  if (broadcast.state === 'offline' || broadcast.listeners === 0) {
     return null;
   }
-  const guests = listeners === 1 ? 'guest' : `${listeners} guests`;
+  const { listeners } = broadcast;
+  const guests = listeners === 1 ? 'guest' : plural(listeners, 'guest');
   return `Saving stops the audio for the ${guests} listening now. The interpreter stays on air.`;
 }

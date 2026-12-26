@@ -83,8 +83,16 @@ describe('aiTextAvailability', () => {
 
 describe('hidingWarning', () => {
   it('counts the guests it affects', () => {
-    expect(hidingWarning(0)).toBeNull();
-    expect(hidingWarning(1)).toContain('for the guest listening now');
-    expect(hidingWarning(12)).toContain('for the 12 guests listening now');
+    const onAir = (listeners: number) => hidingWarning({ state: 'on-air', listeners });
+    expect(hidingWarning({ state: 'offline' })).toBeNull();
+    expect(onAir(0)).toBeNull();
+    expect(onAir(1)).toContain('for the guest listening now');
+    expect(onAir(12)).toContain('for the 12 guests listening now');
+  });
+
+  it('says when nobody can tell whether guests are listening', () => {
+    expect(hidingWarning({ state: 'withheld' })).toBe(
+      'Whether anyone is on air right now could not be checked. Saving stops the audio for any guest who is listening.',
+    );
   });
 });

@@ -166,17 +166,21 @@ export class AiTextStreams {
         continue;
       }
       const { sourceChannelId: sourceId, targetLanguage: language } = setup;
-      const { online, muted } = channelStatus(eventId, sourceId);
-      const source = !getChannelById(this.options.db, sourceId)?.enabled
-        ? 'closed'
-        : !online
-          ? 'off'
-          : muted
-            ? 'muted'
-            : 'live';
+      const source = this.sourceState(eventId, sourceId);
       viewers.push({ socketId, eventId, channelId, sourceId, language, source });
     }
     return viewers;
+  }
+
+  private sourceState(eventId: number, sourceId: number): Viewer['source'] {
+    if (!getChannelById(this.options.db, sourceId)?.enabled) {
+      return 'closed';
+    }
+    const { online, muted } = channelStatus(eventId, sourceId);
+    if (!online) {
+      return 'off';
+    }
+    return muted ? 'muted' : 'live';
   }
 
   private setTransmitting(run: Run, transmitting: boolean): void {

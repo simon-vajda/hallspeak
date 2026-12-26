@@ -1,6 +1,7 @@
 import type {
   AiTextStatus,
   AiTextUpdate,
+  ChannelStatus,
   HandoverState,
   ListenerHistoryPoint,
   ReportCategory,
@@ -24,22 +25,13 @@ import { type ReportsSocket, sendInitialReports } from './reports.handlers';
 
 const log = logger('socket');
 
-type ChannelStatusPayload = {
-  slug: string;
-  online: boolean;
-  muted: boolean;
-  reason?: 'ended' | 'dropped';
-  producerId: string | null;
-  incomingProducerId: string | null;
-};
-
 /** The subset of Server this module needs; a real Server satisfies it. */
 export interface LifecycleServer {
   except(rooms: string[]): {
-    to(room: string): { emit(event: 'channel:status', payload: ChannelStatusPayload): unknown };
+    to(room: string): { emit(event: 'channel:status', payload: ChannelStatus): unknown };
   };
   to(room: string): {
-    emit(event: 'channel:status', payload: ChannelStatusPayload): unknown;
+    emit(event: 'channel:status', payload: ChannelStatus): unknown;
     emit(event: 'media:reset', payload: { reason: 'worker_died' }): unknown;
     emit(event: 'handover:state', payload: HandoverState): unknown;
     emit(event: 'studio:settings', payload: StudioSettings): unknown;
@@ -119,7 +111,7 @@ function emitStatus(
   db: Db,
   channelId: number,
   room: string,
-  payload: ChannelStatusPayload,
+  payload: ChannelStatus,
 ): void {
   if (getChannelById(db, channelId)?.hidden === false) {
     io.to(room).emit('channel:status', payload);
@@ -181,14 +173,7 @@ export function applyNotification(io: LifecycleServer, db: Db, notification: Not
       }
       io.except(presence.studios(channelId).map((studio) => studio.socketId))
         .to(eventRoom(eventId))
-        .emit('channel:status', {
-          slug,
-          online: false,
-          muted: false,
-          producerId: null,
-          incomingProducerId: null,
-          reason: 'ended',
-        });
+        .emit('channel:status', { slug, ...media.OFFLINE, reason: 'ended' });
       return;
     }
 

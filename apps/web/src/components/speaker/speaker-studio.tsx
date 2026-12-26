@@ -456,7 +456,7 @@ export function SpeakerStudio({
         // gap before the first snapshot.
         startedAt={handover?.onAirStartedAt ?? startedAt}
         guests={guests}
-        aiText={
+        aiTextPanel={
           settings?.aiText
             ? {
                 setup: settings.aiText,

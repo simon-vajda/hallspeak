@@ -2,22 +2,15 @@ import type { components } from '@hallspeak/contract/openapi';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { useController, useForm } from 'react-hook-form';
 import { $api } from '@/api/client';
+import { SwitchRow } from '@/components/admin/switch-row';
 import { DialogActions } from '@/components/confirm-dialog';
 import { MICRO_LABEL } from '@/components/micro-label';
 import { Button } from '@/components/ui/button';
 import { DialogClose, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-  FieldTitle,
-} from '@/components/ui/field';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { invalidateAdminEvents } from '@/lib/admin-queries';
 import { type EventFormValues, eventFormSchema } from '@/lib/event-form';
@@ -40,8 +33,6 @@ export function EventForm({
   const descriptionId = useId();
   const contextId = useId();
   const contextNoteId = useId();
-  const switchLabelId = useId();
-  const switchDescriptionId = useId();
   const {
     register,
     control,
@@ -57,6 +48,7 @@ export function EventForm({
     },
     mode: 'onSubmit',
   });
+  const enabled = useController({ control, name: 'enabled' });
 
   const create = $api.useMutation('post', '/admin/events');
   const update = $api.useMutation('patch', '/admin/events/{id}');
@@ -138,34 +130,16 @@ export function EventForm({
           <FieldError errors={[errors.aiTextContext]} />
         </Field>
 
-        <Field
-          orientation="horizontal"
-          className="rounded-lg border border-border bg-secondary px-4 py-3"
-        >
-          <FieldContent>
-            <FieldTitle id={switchLabelId} className="text-sm font-semibold">
-              {creating ? 'Enable straight away' : 'Enabled'}
-            </FieldTitle>
-            <FieldDescription id={switchDescriptionId} className="text-note">
-              {creating
-                ? 'Guests can join as soon as it exists'
-                : 'Guests can join while this is on'}
-            </FieldDescription>
-          </FieldContent>
-          <Controller
-            control={control}
-            name="enabled"
-            render={({ field }) => (
-              <Switch
-                size="lg"
-                checked={field.value}
-                onCheckedChange={field.onChange}
-                aria-labelledby={switchLabelId}
-                aria-describedby={switchDescriptionId}
-              />
-            )}
+        <div className="rounded-lg border border-border bg-secondary">
+          <SwitchRow
+            title={creating ? 'Enable straight away' : 'Enabled'}
+            description={
+              creating ? 'Guests can join as soon as it exists' : 'Guests can join while this is on'
+            }
+            checked={enabled.field.value}
+            onCheckedChange={enabled.field.onChange}
           />
-        </Field>
+        </div>
       </div>
 
       {failed && (

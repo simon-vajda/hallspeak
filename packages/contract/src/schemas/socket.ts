@@ -70,6 +70,7 @@ export const ChannelStatus = BroadcastSnapshot.extend({
   slug: SocketSlug,
   reason: z.enum(['ended', 'dropped']).optional(),
 });
+export type ChannelStatus = z.infer<typeof ChannelStatus>;
 
 /**
  * Separate from `ChannelStatus` on purpose: that one fans out to the event room on producer

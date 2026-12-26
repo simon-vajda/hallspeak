@@ -29,6 +29,7 @@ import {
   channelSettings,
   slugify,
 } from '@/lib/channel-form';
+import type { ChannelBroadcast } from '@/lib/format';
 
 type AdminEventDetail = components['schemas']['AdminEventDetail'];
 type AdminChannel = components['schemas']['AdminChannel'];
@@ -54,12 +55,13 @@ function enabledNote(creating: boolean, hidden: boolean): string {
 export function ChannelForm({
   event,
   channel,
-  listeners,
+  broadcast,
   onSaved,
 }: {
   event: AdminEventDetail;
   channel?: AdminChannel;
-  listeners: number;
+  /** What the channel is doing now; a new one does nothing yet. */
+  broadcast?: ChannelBroadcast;
   onSaved: () => void;
 }) {
   const creating = !channel;
@@ -96,7 +98,10 @@ export function ChannelForm({
     channel?.enabled && !enabled.field.value
       ? sourceWarning(dependentNames(event.channels, channel.id), 'disable')
       : null;
-  const hiding = channel && !channel.hidden && hidden.field.value ? hidingWarning(listeners) : null;
+  const hiding =
+    broadcast && channel?.enabled && !channel.hidden && hidden.field.value
+      ? hidingWarning(broadcast)
+      : null;
   const create = $api.useMutation('post', '/admin/events/{id}/channels');
   const update = $api.useMutation('patch', '/admin/channels/{id}');
 

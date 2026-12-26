@@ -3,6 +3,7 @@
 export type {
   AiTextStatus,
   AiTextUpdate,
+  ChannelStatus,
   HandoverHolder,
   HandoverRole,
   HandoverState,

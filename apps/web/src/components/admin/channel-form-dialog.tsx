@@ -2,6 +2,7 @@ import type { components } from '@hallspeak/contract/openapi';
 import { ChannelForm } from '@/components/admin/channel-form';
 import { FORM_DIALOG } from '@/components/admin/form-dialog';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
+import type { ChannelBroadcast } from '@/lib/format';
 
 type AdminEventDetail = components['schemas']['AdminEventDetail'];
 type AdminChannel = components['schemas']['AdminChannel'];
@@ -12,14 +13,13 @@ export function ChannelFormDialog({
   onOpenChange,
   event,
   channel,
-  listeners,
+  broadcast,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   event: AdminEventDetail;
   channel?: AdminChannel;
-  /** Guests listening to the channel now, as far as is known. */
-  listeners?: number;
+  broadcast?: ChannelBroadcast;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -27,7 +27,7 @@ export function ChannelFormDialog({
         <ChannelForm
           event={event}
           channel={channel}
-          listeners={listeners ?? 0}
+          broadcast={broadcast}
           onSaved={() => onOpenChange(false)}
         />
       </DialogContent>

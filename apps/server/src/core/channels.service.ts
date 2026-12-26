@@ -1,13 +1,12 @@
+import type { AiTextSetup as Setup } from '@hallspeak/contract/schemas';
 import { and, asc, eq } from 'drizzle-orm';
+import type { z } from 'zod';
 import type { Db } from '../db/client';
 import { type ChannelRow, channels } from '../db/schema';
 import { AppError } from '../lib/problem';
 import { generateSpeakerCode } from './codes';
 
-export interface AiTextSetup {
-  sourceChannelId: number;
-  targetLanguage: string;
-}
+export type AiTextSetup = z.infer<typeof Setup>;
 
 export interface ChannelInput {
   slug: string;

@@ -1,14 +1,15 @@
 import { readFileSync } from 'node:fs';
+import { AiTextProviderId } from '@hallspeak/contract/schemas';
 import { z } from 'zod';
 import { logger } from '../../lib/log';
 import { writePrivateJson } from '../../lib/private-file';
 import { notifications } from '../notifications';
-import type { AiTextProviderId } from './provider';
+import type { AiTextProviderId as ProviderId } from './provider';
 
 const log = logger('ai-text');
 
 const StoredKey = z.object({
-  provider: z.enum(['soniox']),
+  provider: AiTextProviderId,
   apiKey: z.string().min(1),
   savedAt: z.int(),
 });
@@ -52,18 +53,18 @@ function write(next: z.infer<typeof Stored>): void {
 }
 
 /** What the admin may see. */
-export function aiTextSettings(): { provider: AiTextProviderId; keySavedAt: number | null } {
+export function aiTextSettings(): { provider: ProviderId; keySavedAt: number | null } {
   return {
     provider: stored.aiText?.provider ?? 'soniox',
     keySavedAt: stored.aiText?.savedAt ?? null,
   };
 }
 
-export function aiTextKey(): { provider: AiTextProviderId; apiKey: string } | null {
+export function aiTextKey(): { provider: ProviderId; apiKey: string } | null {
   return stored.aiText ? { provider: stored.aiText.provider, apiKey: stored.aiText.apiKey } : null;
 }
 
-export function saveAiTextKey(key: { provider: AiTextProviderId; apiKey: string }): void {
+export function saveAiTextKey(key: { provider: ProviderId; apiKey: string }): void {
   write({ ...stored, aiText: { ...key, savedAt: Date.now() } });
 }
 

@@ -106,7 +106,7 @@ export function AdminChannelRow({
       <ChannelFormDialog
         event={event}
         channel={channel}
-        listeners={broadcast.state === 'on-air' ? broadcast.listeners : undefined}
+        broadcast={broadcast}
         open={editing}
         onOpenChange={setEditing}
       />

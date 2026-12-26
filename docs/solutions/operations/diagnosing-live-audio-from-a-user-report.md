@@ -130,7 +130,7 @@ the closing line carries how long it was open and a `reason`:
 - **`temporary`, repeating.** The server cannot reach the provider: a firewall, DNS or an outage
   there. It is tried again after 1, 2, 4, 8 and 16 seconds, then every 30.
 - **`refused`.** The provider will not take the request, usually because it dropped the chosen
-  language. An error line next to it carries the provider's answer.
+  language. The warning before it, `the provider ended a stream`, carries the error code and type.
 - **Opened, never closed, and the panel stays on `Starting…`.** The provider is connected and hears
   no speech. Check the source channel's microphone as for any silent channel.
 
