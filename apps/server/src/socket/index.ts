@@ -5,6 +5,7 @@ import { notifications } from '../core/notifications';
 import { presence } from '../core/presence';
 import { db } from '../db';
 import { logger } from '../lib/log';
+import { sendStudioSettings, showAiTextPanel } from './handlers/ai-text.handlers';
 import { joinChannel, leaveChannel } from './handlers/channels.handlers';
 import {
   cancelHandover,
@@ -88,6 +89,8 @@ export function attachSocket(httpServer: ServerType): SocketServer {
     on(socket, 'handover:confirm', () => confirmHandover(socket, socket.data));
     on(socket, 'handover:take-over', () => takeOverHandover(socket, socket.data));
 
+    on(socket, 'ai-text:panel', (payload) => showAiTextPanel(socket, socket.data, payload));
+
     on(socket, 'channel:report', (payload) => submitReport(db, socket, socket.data, payload));
     on(socket, 'channel:resolve-reports', (payload) =>
       resolveReports(db, socket, socket.data, payload),
@@ -131,6 +134,11 @@ export function attachSocket(httpServer: ServerType): SocketServer {
         });
       } catch (cause) {
         log.error({ err: cause, socketId: socket.id }, 'could not send the handover snapshot');
+      }
+      try {
+        sendStudioSettings(db, socket, speakerChannelId);
+      } catch (cause) {
+        log.error({ err: cause, socketId: socket.id }, 'could not send the studio settings');
       }
       // A studio reconnecting onto a claim it still holds had that rebind published from
       // inside the handshake, before this socket could be addressed at all.

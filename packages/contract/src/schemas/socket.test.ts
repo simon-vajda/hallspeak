@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AiTextPanelPayload,
+  AiTextStatus,
   ChannelJoinResponse,
   ChannelListenerHistory,
   ChannelStatus,
@@ -314,5 +316,19 @@ describe('listener history schema', () => {
       ChannelListenerHistory.safeParse({ slug: 'english', points: [{ count: 1, ageMs: -1 }] })
         .success,
     ).toBe(false);
+  });
+});
+
+describe('AI text schemas', () => {
+  it('lets a studio name nothing but its panel', () => {
+    expect(AiTextPanelPayload.parse({ on: true })).toEqual({ on: true });
+    expect(AiTextPanelPayload.safeParse({ on: true, slug: 'english' }).success).toBe(false);
+    expect(AiTextPanelPayload.safeParse({}).success).toBe(false);
+  });
+
+  it('needs a reason for unavailable text', () => {
+    expect(AiTextStatus.safeParse({ state: 'unavailable' }).success).toBe(false);
+    expect(AiTextStatus.safeParse({ state: 'unavailable', reason: 'no_key' }).success).toBe(true);
+    expect(AiTextStatus.safeParse({ state: 'translating' }).success).toBe(true);
   });
 });

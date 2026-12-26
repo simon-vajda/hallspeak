@@ -1,9 +1,13 @@
 import type {
+  AiTextStatus,
+  AiTextUpdate,
   HandoverState,
   ListenerHistoryPoint,
   ReportCategory,
+  StudioSettings,
 } from '@hallspeak/contract/socket';
 import type { SocketAuth } from '../../core/access';
+import { setAiTextPanel } from '../../core/ai-text';
 import { getChannelById } from '../../core/channels.service';
 import { handover } from '../../core/handover';
 import { listenerHistory } from '../../core/listener-history';
@@ -14,6 +18,7 @@ import { reports } from '../../core/reports';
 import type { Db } from '../../db/client';
 import { logger } from '../../lib/log';
 import { channelRoom, eventRoom } from '../lib/rooms';
+import { broadcastStudioSettings } from './ai-text.handlers';
 import { broadcastHandoverState } from './handover.handlers';
 import { type ReportsSocket, sendInitialReports } from './reports.handlers';
 
@@ -37,6 +42,9 @@ export interface LifecycleServer {
     emit(event: 'channel:status', payload: ChannelStatusPayload): unknown;
     emit(event: 'media:reset', payload: { reason: 'worker_died' }): unknown;
     emit(event: 'handover:state', payload: HandoverState): unknown;
+    emit(event: 'studio:settings', payload: StudioSettings): unknown;
+    emit(event: 'ai-text:status', payload: AiTextStatus): unknown;
+    emit(event: 'ai-text:text', payload: AiTextUpdate): unknown;
     emit(event: 'channel:listeners', payload: { slug: string; count: number }): unknown;
     emit(
       event: 'channel:reports',
@@ -95,6 +103,10 @@ export function releaseSocket(socket: { id: string }, auth: SocketAuth): void {
   }
   // Reports stay in the window; cooldown and the right to resolve them go with the socket.
   reports.releaseSocket(socket.id);
+  if (auth.speakerChannelId !== null) {
+    const { eventId, speakerChannelId: channelId } = auth;
+    setAiTextPanel({ eventId, channelId, socketId: socket.id }, false);
+  }
 }
 
 /**
@@ -230,6 +242,22 @@ export function applyNotification(io: LifecycleServer, db: Db, notification: Not
     case 'handover-changed':
     case 'handover-granted':
       broadcastHandoverState(db, io, notification.channelId);
+      return;
+
+    case 'channels-changed':
+      broadcastStudioSettings(db, io, notification.eventId);
+      return;
+
+    /** Addressed to one studio, never to a room: guests are in the channel's room too. */
+    case 'ai-text-status':
+      io.to(notification.socketId).emit('ai-text:status', notification.status);
+      return;
+
+    case 'ai-text-update':
+      io.to(notification.socketId).emit('ai-text:text', notification.update);
+      return;
+
+    case 'ai-text-key-changed':
       return;
 
     case 'peer-evicted': {

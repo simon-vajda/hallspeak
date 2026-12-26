@@ -1,5 +1,6 @@
-import { unwrap } from '@hallspeak/contract/socket';
+import { type AiTextStatus, type StudioSettings, unwrap } from '@hallspeak/contract/socket';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { type AiTextState, applyAiText, interruptAiText, noAiText } from '../channel/ai-text';
 import {
   extendListenerHistory,
   forgetListenerHistory,
@@ -72,6 +73,11 @@ export function useSocket(auth: SocketAuth | null, connect: SocketFactory) {
   // channel nobody is waiting on and one this socket has not heard about are different
   // states, and only the first may be presented as nothing pending.
   const [handoverKnown, setHandoverKnown] = useState(false);
+  // Kept through an outage: the studio is still set up the way it last heard, and the
+  // connection sends the settings again. Null means not heard yet.
+  const [studioSettings, setStudioSettings] = useState<StudioSettings | null>(null);
+  const [aiTextStatus, setAiTextStatus] = useState<AiTextStatus | null>(null);
+  const [aiText, setAiText] = useState<AiTextState>(noAiText);
   const [socket, setSocket] = useState<SocketClient | null>(null);
   const channelStatusRef = useRef(channelStatusState);
   channelStatusRef.current = channelStatusState;
@@ -100,6 +106,9 @@ export function useSocket(auth: SocketAuth | null, connect: SocketFactory) {
     }
 
     updateChannelStatuses(resetStatusesForAuth);
+    setStudioSettings(null);
+    setAiTextStatus(null);
+    setAiText(noAiText);
     dispatchConnection({ type: 'start' });
     const s = connect({
       pin,
@@ -127,6 +136,9 @@ export function useSocket(auth: SocketAuth | null, connect: SocketFactory) {
       setReportsKnown(false);
       setHandover({});
       setHandoverKnown(false);
+      // The words already on screen stay; why no more arrive is no longer known.
+      setAiTextStatus(null);
+      setAiText(interruptAiText);
       // The server ends a session by disconnecting it and Socket.IO does not retry that,
       // so it is terminal, not a blip. Reported as such or the screen promises a recovery
       // that will never come.
@@ -181,6 +193,9 @@ export function useSocket(auth: SocketAuth | null, connect: SocketFactory) {
       }));
       setReportsKnown(true);
     });
+    s.on('studio:settings', setStudioSettings);
+    s.on('ai-text:status', setAiTextStatus);
+    s.on('ai-text:text', (update) => setAiText((prev) => applyAiText(prev, update)));
     // Sent unconditionally on connect and again on every claim or handover change.
     s.on('handover:state', (state) => {
       // Anchored here rather than at render: `remainingMs` is only true at receipt.
@@ -207,6 +222,7 @@ export function useSocket(auth: SocketAuth | null, connect: SocketFactory) {
         return rest;
       });
       setReportsKnown(false);
+      setAiTextStatus(null);
     });
 
     return () => {
@@ -249,6 +265,16 @@ export function useSocket(auth: SocketAuth | null, connect: SocketFactory) {
   const confirmHandover = useCallback(() => emitHandover('handover:confirm'), [emitHandover]);
   const takeOver = useCallback(() => emitHandover('handover:take-over'), [emitHandover]);
 
+  const showAiTextPanel = useCallback(
+    async (on: boolean) => {
+      if (!socket) {
+        throw new Error('No socket.');
+      }
+      unwrap(await socket.emitWithAck('ai-text:panel', { on }));
+    },
+    [socket],
+  );
+
   const leaveChannel = useCallback(
     (slug: string) => {
       socket?.emit('channel:leave', { slug });
@@ -269,6 +295,9 @@ export function useSocket(auth: SocketAuth | null, connect: SocketFactory) {
     reportsKnown,
     handover,
     handoverKnown,
+    studioSettings,
+    aiTextStatus,
+    aiText,
     socket,
     joinChannel,
     leaveChannel,
@@ -276,5 +305,6 @@ export function useSocket(auth: SocketAuth | null, connect: SocketFactory) {
     cancelHandover,
     confirmHandover,
     takeOver,
+    showAiTextPanel,
   };
 }
