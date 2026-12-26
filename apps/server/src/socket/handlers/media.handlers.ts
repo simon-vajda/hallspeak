@@ -1,6 +1,5 @@
 import type { types } from 'mediasoup';
-import type { SocketAuth } from '../../core/access';
-import { findEnabledChannelBySlug } from '../../core/channels.service';
+import { findChannelForSession, type SocketAuth } from '../../core/access';
 import * as media from '../../core/media';
 import { presence } from '../../core/presence';
 import type { Db } from '../../db/client';
@@ -34,7 +33,7 @@ function mayCreateRoom(auth: SocketAuth): boolean {
 
 /** The slug resolves against the socket's own event, so a foreign channel does not exist. */
 function channelOrThrow(db: Db, auth: SocketAuth, slug: string) {
-  const channel = findEnabledChannelBySlug(db, auth.eventId, slug);
+  const channel = findChannelForSession(db, auth, slug);
   if (!channel) {
     throw new AppError('not_found', `No channel "${slug}" on this event.`);
   }
@@ -171,10 +170,16 @@ export async function startConsuming(
   payload: { slug: string; rtpCapabilities: Wire },
 ) {
   const channel = channelOrThrow(db, auth, payload.slug);
-  return media.consume(ctx(socket, auth), {
+  const consumer = await media.consume(ctx(socket, auth), {
     channelId: channel.id,
     rtpCapabilities: asMediasoup<types.RtpCapabilities>(payload.rtpCapabilities),
   });
+  // Hiding closes the consumers it finds, and this one may not have existed yet.
+  if (!findChannelForSession(db, auth, payload.slug)) {
+    await media.closeConsumer(ctx(socket, auth), consumer.consumerId);
+    throw new AppError('not_found', `No channel "${payload.slug}" on this event.`);
+  }
+  return consumer;
 }
 
 export async function resumeConsuming(

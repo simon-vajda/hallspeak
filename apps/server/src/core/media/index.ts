@@ -788,6 +788,23 @@ export async function closeConsumer(ctx: MediaContext, consumerId: string): Prom
   state?.registry.get(ctx.eventId)?.peer(ctx.socketId)?.closeConsumer(consumerId);
 }
 
+// --- visibility ---------------------------------------------------------------
+
+/**
+ * Hiding a channel takes it from its guests and leaves its broadcaster on air, which is why
+ * it is not a revocation. Consumers close before the fact is published, so nobody is told
+ * the channel is gone while they still receive it.
+ */
+export function setChannelHidden(
+  channel: { eventId: number; channelId: number; slug: string },
+  hidden: boolean,
+): void {
+  if (hidden) {
+    state?.registry.get(channel.eventId)?.closeConsumers(channel.channelId);
+  }
+  notifications.publish({ type: 'visibility-changed', ...channel, hidden });
+}
+
 // --- revocation ---------------------------------------------------------------
 
 /**

@@ -33,18 +33,24 @@ export function aiTextSetup(row: ChannelRow): AiTextSetup | null {
 
 // --- public lookups ---------------------------------------------------------
 // All filter on `enabled`: a disabled row must be indistinguishable from a missing one at
-// the boundary, which is easiest to guarantee when the query cannot return it.
+// the boundary, which is easiest to guarantee when the query cannot return it. A hidden
+// channel is open to its speaker only, so what a caller may see of one depends on who asks:
+// `core/access.ts` answers that for a slug.
 
-export function listEnabledChannels(db: Db, eventId: number): ChannelRow[] {
+/** What a guest may know about: enabled and not hidden. */
+export function listGuestChannels(db: Db, eventId: number): ChannelRow[] {
   return db
     .select()
     .from(channels)
-    .where(and(eq(channels.eventId, eventId), eq(channels.enabled, true)))
+    .where(
+      and(eq(channels.eventId, eventId), eq(channels.enabled, true), eq(channels.hidden, false)),
+    )
     .orderBy(asc(channels.name))
     .all();
 }
 
-export function findEnabledChannelBySlug(
+/** Hidden channels included. Answer a guest through `core/access.ts` instead. */
+export function findOpenChannelBySlug(
   db: Db,
   eventId: number,
   slug: string,

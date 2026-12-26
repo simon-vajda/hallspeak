@@ -17,6 +17,7 @@ import {
 import { goLive, startFakeMedia } from '../../core/media/testing';
 import { presence } from '../../core/presence';
 import type { Db } from '../../db/client';
+import { channels, events } from '../../db/schema';
 import { createTestDb } from '../../db/testing';
 import { useLogDestination } from '../../lib/log';
 import { channelRoom, eventRoom } from '../lib/rooms';
@@ -49,6 +50,7 @@ function fakeIo() {
         emitted.push({ room, event, payload });
       },
     }),
+    except: () => ({ to: () => ({ emit: () => undefined }) }),
     in: (room: string) => ({
       disconnectSockets: () => {
         disconnectedRooms.push(room);
@@ -91,6 +93,25 @@ afterEach(async () => {
   listenerHistory.close();
   vi.restoreAllMocks();
 });
+
+/** A status goes to guests only when a row says they may know the channel. */
+function seedChannelRow() {
+  const now = Date.now();
+  const stamps = { createdAt: now, updatedAt: now };
+  db.insert(events)
+    .values({ id: EVENT, pin: '111111', name: 'Sunday', ...stamps })
+    .run();
+  db.insert(channels)
+    .values({
+      id: ENGLISH,
+      eventId: EVENT,
+      slug: 'english',
+      name: 'English',
+      speakerCode: 'code',
+      ...stamps,
+    })
+    .run();
+}
 
 describe('releaseSocket', () => {
   const speaker: SocketAuth = {
@@ -167,6 +188,8 @@ describe('releaseSocket', () => {
 });
 
 describe('applyNotification producer lifecycle', () => {
+  beforeEach(seedChannelRow);
+
   it('broadcasts the current online and muted snapshot to the event room', async () => {
     const { io, emitted } = fakeIo();
     await goLive({ eventId: EVENT, socketId: 'speaker-a', channelId: ENGLISH, slug: 'english' });
@@ -442,6 +465,7 @@ describe('applyNotification listener counts', () => {
 
   it('leaves the producer lifecycle emit untouched', async () => {
     const { io, emitted } = fakeIo();
+    seedChannelRow();
     presence.take({ eventId: EVENT, channelId: ENGLISH, sessionId: STUDIO, socketId: 'speaker-a' });
     await goLive({
       eventId: EVENT,

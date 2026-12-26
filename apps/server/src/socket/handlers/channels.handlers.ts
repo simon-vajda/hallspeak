@@ -1,5 +1,5 @@
-import type { SocketAuth } from '../../core/access';
-import { findEnabledChannelBySlug } from '../../core/channels.service';
+import { findChannelForSession, type SocketAuth } from '../../core/access';
+import { findOpenChannelBySlug } from '../../core/channels.service';
 import { type ChannelBroadcastStatus, channelStatus } from '../../core/media';
 import type { Db } from '../../db/client';
 import { AppError } from '../../lib/problem';
@@ -21,7 +21,7 @@ export function joinChannel(
   auth: SocketAuth,
   slug: string,
 ): ChannelBroadcastStatus {
-  const channel = findEnabledChannelBySlug(db, auth.eventId, slug);
+  const channel = findChannelForSession(db, auth, slug);
   if (!channel) {
     throw new AppError('not_found', `No channel "${slug}" on this event.`);
   }
@@ -30,9 +30,12 @@ export function joinChannel(
   return channelStatus(auth.eventId, channel.id);
 }
 
-/** Fire-and-forget: a leave that resolves to nothing has already achieved its goal. */
+/**
+ * Fire-and-forget: a leave that resolves to nothing has already achieved its goal. Hidden
+ * channels resolve for anybody, because a guest may have joined before it was hidden.
+ */
 export function leaveChannel(db: Db, socket: RoomSocket, auth: SocketAuth, slug: string): void {
-  const channel = findEnabledChannelBySlug(db, auth.eventId, slug);
+  const channel = findOpenChannelBySlug(db, auth.eventId, slug);
   if (channel) {
     socket.leave(channelRoom(channel.id));
   }

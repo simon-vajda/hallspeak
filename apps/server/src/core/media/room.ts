@@ -95,6 +95,22 @@ export class Room {
     return incoming?.id === producerId ? incoming : undefined;
   }
 
+  /**
+   * Stops everybody receiving the channel while its producers stay up. The ids are read
+   * first, because a closing consumer can promote the incoming producer.
+   */
+  closeConsumers(channelId: number): void {
+    const producerIds = [this.producers.get(channelId)?.id, this.incoming.get(channelId)?.id];
+    for (const peer of this.peers.values()) {
+      for (const producerId of producerIds) {
+        const consumer = producerId && peer.consumerForProducer(producerId);
+        if (consumer) {
+          peer.closeConsumer(consumer.id);
+        }
+      }
+    }
+  }
+
   /** How many peers hold an open consumer on this producer, paused or not. */
   consumersOn(producerId: string): number {
     let count = 0;

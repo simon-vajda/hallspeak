@@ -1,8 +1,9 @@
 import { Handshake } from '@hallspeak/contract/schemas';
 import type { Db } from '../db/client';
+import type { ChannelRow } from '../db/schema';
 import { semverLt } from '../lib/semver';
 import { MIN_MOBILE_VERSION, SERVER_VERSION } from '../version';
-import { findEnabledChannelBySpeakerCode } from './channels.service';
+import { findEnabledChannelBySpeakerCode, findOpenChannelBySlug } from './channels.service';
 import { findEnabledEventByPin } from './events.service';
 import type { PresenceRegistry } from './presence';
 
@@ -29,6 +30,33 @@ export type HandshakeError =
   | 'invalid_speaker_code';
 
 export type AuthorizeResult = { ok: true; data: SocketAuth } | { ok: false; error: HandshakeError };
+
+/**
+ * A slug as this session may address it, on its own event. A hidden channel exists only for
+ * the studio authorized on it; a studio of any other channel is a guest here.
+ */
+export function findChannelForSession(
+  db: Db,
+  auth: SocketAuth,
+  slug: string,
+): ChannelRow | undefined {
+  const channel = findOpenChannelBySlug(db, auth.eventId, slug);
+  return channel?.hidden && channel.id !== auth.speakerChannelId ? undefined : channel;
+}
+
+/**
+ * A slug as a link may address it. A wrong code on a hidden channel finds nothing: telling
+ * the caller that the code is wrong would tell them that the channel is there.
+ */
+export function findChannelForLink(
+  db: Db,
+  eventId: number,
+  slug: string,
+  speakerCode: string | undefined,
+): ChannelRow | undefined {
+  const channel = findOpenChannelBySlug(db, eventId, slug);
+  return channel?.hidden && channel.speakerCode !== speakerCode ? undefined : channel;
+}
 
 /**
  * The entire connection-time decision, in one synchronous pass. Synchronous is

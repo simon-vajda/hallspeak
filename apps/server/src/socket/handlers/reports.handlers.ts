@@ -1,6 +1,6 @@
 import type { ReportCategory } from '@hallspeak/contract/socket';
-import type { SocketAuth } from '../../core/access';
-import { findEnabledChannelBySlug, getChannelById } from '../../core/channels.service';
+import { findChannelForSession, type SocketAuth } from '../../core/access';
+import { getChannelById } from '../../core/channels.service';
 import * as media from '../../core/media';
 import { reports } from '../../core/reports';
 import type { Db } from '../../db/client';
@@ -40,7 +40,7 @@ export function submitReport(
   auth: SocketAuth,
   { slug, category }: { slug: string; category: ReportCategory },
 ): Record<string, never> {
-  const channel = findEnabledChannelBySlug(db, auth.eventId, slug);
+  const channel = findChannelForSession(db, auth, slug);
   if (!channel || !socket.rooms.has(channelRoom(channel.id))) {
     throw new AppError('not_found', `No channel "${slug}" on this event.`);
   }
@@ -63,7 +63,7 @@ export function resolveReports(
   auth: SocketAuth,
   { slug }: { slug: string },
 ): Record<string, never> {
-  const channel = findEnabledChannelBySlug(db, auth.eventId, slug);
+  const channel = findChannelForSession(db, auth, slug);
   if (!channel || !socket.rooms.has(channelRoom(channel.id))) {
     throw new AppError('not_found', `No channel "${slug}" on this event.`);
   }

@@ -3,18 +3,18 @@ import { createTestDb } from '../db/testing';
 import {
   createChannel,
   deleteChannel,
-  findEnabledChannelBySlug,
   findEnabledChannelBySpeakerCode,
+  findOpenChannelBySlug,
   getChannelById,
   listChannels,
-  listEnabledChannels,
+  listGuestChannels,
   regenerateSpeakerCode,
   updateChannel,
 } from './channels.service';
 import { createEvent, deleteEvent } from './events.service';
 
 describe('public lookups', () => {
-  it('lists only enabled channels', () => {
+  it('lists only enabled, visible channels', () => {
     const { db, cleanup } = createTestDb();
     try {
       const event = createEvent(db, { name: 'Sunday', enabled: true });
@@ -24,9 +24,15 @@ describe('public lookups', () => {
         enabled: true,
       });
       createChannel(db, event.id, { slug: 'spanish', name: 'Spanish' });
+      createChannel(db, event.id, {
+        slug: 'original',
+        name: 'Original',
+        enabled: true,
+        hidden: true,
+      });
 
-      expect(listEnabledChannels(db, event.id).map((c) => c.id)).toEqual([english.id]);
-      expect(listChannels(db, event.id)).toHaveLength(2);
+      expect(listGuestChannels(db, event.id).map((c) => c.id)).toEqual([english.id]);
+      expect(listChannels(db, event.id)).toHaveLength(3);
     } finally {
       cleanup();
     }
@@ -39,8 +45,8 @@ describe('public lookups', () => {
       const b = createEvent(db, { name: 'B', enabled: true });
       createChannel(db, a.id, { slug: 'english', name: 'English', enabled: true });
 
-      expect(findEnabledChannelBySlug(db, a.id, 'english')).toBeDefined();
-      expect(findEnabledChannelBySlug(db, b.id, 'english')).toBeUndefined();
+      expect(findOpenChannelBySlug(db, a.id, 'english')).toBeDefined();
+      expect(findOpenChannelBySlug(db, b.id, 'english')).toBeUndefined();
     } finally {
       cleanup();
     }

@@ -28,7 +28,7 @@ const eventNotFound = { code: 'not_found', message: 'No such event.' } as const;
  * Event-scoped revocation, published once against the event rather than once per known
  * peer. A regenerated PIN has to remove listeners who hold no media at all, and `core/`
  * has no socket id for them — the socket layer resolves the event against its own room
- * membership instead. Always after the write commits.
+ * membership instead. An update commits first; a delete comes after.
  */
 function revokeAllAccess(eventId: number): void {
   revokeEvent(
@@ -71,13 +71,14 @@ export const adminEventRoutes = new OpenAPIHono({ defaultHook })
 
   .openapi(routes.adminDeleteEvent, (c) => {
     const { id } = c.req.valid('param');
-    // Read the channel ids before the cascade takes the rows with the event.
-    const channelIds = listChannels(db, id).map((channel) => channel.id);
-    if (!deleteEvent(db, id)) {
+    if (!getEventById(db, id)) {
       return c.json(eventNotFound, 404);
     }
+    // Before the delete, and in the same synchronous step: the channel rows say whether
+    // guests may hear that a broadcast ended.
+    revokeAllAccess(id);
     // Channels go with it by ON DELETE cascade, inert without the foreign_keys pragma.
-    revokeEvent(id, channelIds, 'access_revoked');
+    deleteEvent(db, id);
     return c.body(null, 204);
   })
 

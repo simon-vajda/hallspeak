@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createChannel } from '../../../core/channels.service';
+import { createChannel, getChannelById } from '../../../core/channels.service';
 import { createEvent } from '../../../core/events.service';
 import { isOnline } from '../../../core/media';
 import { goLive, startFakeMedia } from '../../../core/media/testing';
@@ -168,6 +168,62 @@ describe('disabling and deleting a channel', () => {
     const res = await patch(`/admin/channels/${english.id}`, { enabled: false });
 
     expect(res.status).toBe(200);
+    expect(published).toEqual([]);
+  });
+});
+
+describe('hiding a channel', () => {
+  it('leaves the broadcaster on air and evicts nobody', async () => {
+    await broadcast(english.id, 'english', 'speaker-a');
+    published = [];
+
+    const res = await patch(`/admin/channels/${english.id}`, { hidden: true });
+
+    expect(res.status).toBe(200);
+    expect(isOnline(eventId, english.id)).toBe(true);
+    expect(published).toEqual([
+      { type: 'visibility-changed', eventId, channelId: english.id, slug: 'english', hidden: true },
+    ]);
+  });
+
+  it('publishes nothing for a write that does not change it', async () => {
+    await patch(`/admin/channels/${english.id}`, { hidden: false, name: 'English 2' });
+
+    expect(published).toEqual([]);
+  });
+});
+
+/**
+ * Whoever turns a published fact into a message reads from the row whether guests may know
+ * the channel, so the row has to be there for the last one.
+ */
+describe('deleting a broadcast', () => {
+  const rowsWhenClosed = () => {
+    const seen: boolean[] = [];
+    const stop = notifications.subscribe((n) => {
+      if (n.type === 'producer-closed') {
+        seen.push(getChannelById(db, n.channelId) !== undefined);
+      }
+    });
+    return { seen, stop };
+  };
+
+  it('ends the audio while the row still exists, for a channel and for an event', async () => {
+    const { seen, stop } = rowsWhenClosed();
+    await broadcast(english.id, 'english', 'speaker-a');
+    await broadcast(spanish.id, 'spanish', 'speaker-b');
+
+    await request(`/admin/channels/${english.id}`, { method: 'DELETE' });
+    await request(`/admin/events/${eventId}`, { method: 'DELETE' });
+    stop();
+
+    expect(seen).toEqual([true, true]);
+    expect(getChannelById(db, spanish.id)).toBeUndefined();
+  });
+
+  it('revokes nothing for an id that does not exist', async () => {
+    expect((await request('/admin/channels/999999', { method: 'DELETE' })).status).toBe(404);
+    expect((await request('/admin/events/999999', { method: 'DELETE' })).status).toBe(404);
     expect(published).toEqual([]);
   });
 });

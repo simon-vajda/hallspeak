@@ -6,7 +6,7 @@ import {
   regenerateSpeakerCode,
   updateChannel,
 } from '../../../core/channels.service';
-import { revokeChannel } from '../../../core/media';
+import { revokeChannel, setChannelHidden } from '../../../core/media';
 import { db } from '../../../db';
 import { AppError } from '../../../lib/problem';
 import { defaultHook } from '../../default-hook';
@@ -17,14 +17,15 @@ import { toAdminChannel } from '../../mappers/channels.mapper';
 const channelNotFound = { code: 'not_found', message: 'No such channel.' } as const;
 
 /**
- * Every write here that takes access away also stops the audio, and always *after* the
- * write has committed: the database stays the authority on what is enabled, and the
+ * Every write here that takes access away also stops the audio, and an update always does so
+ * *after* the write has committed: the database stays the authority on what is enabled, and the
  * socket layer does the disconnecting from the published fact. Without this, a
  * regenerated speaker code would leave whoever holds the old one broadcasting — which is
  * the entire purpose of regenerating it.
  */
 export const adminChannelRoutes = new OpenAPIHono({ defaultHook })
   .openapi(routes.adminPatchChannel, (c) => {
+    const previous = getChannelById(db, c.req.valid('param').id);
     let updated: ReturnType<typeof updateChannel>;
     try {
       updated = updateChannel(db, c.req.valid('param').id, c.req.valid('json'));
@@ -37,6 +38,14 @@ export const adminChannelRoutes = new OpenAPIHono({ defaultHook })
     if (!updated) {
       return c.json(channelNotFound, 404);
     }
+    // Before a revocation: guests hear that the channel ended, and a hidden one no longer
+    // tells them anything.
+    if (previous && previous.hidden !== updated.hidden) {
+      setChannelHidden(
+        { eventId: updated.eventId, channelId: updated.id, slug: updated.slug },
+        updated.hidden,
+      );
+    }
     // Only disabling revokes; a rename or an enable takes nobody's access away.
     if (updated.enabled === false) {
       revokeChannel(updated.eventId, updated.id, 'access_revoked');
@@ -46,14 +55,14 @@ export const adminChannelRoutes = new OpenAPIHono({ defaultHook })
 
   .openapi(routes.adminDeleteChannel, (c) => {
     const { id } = c.req.valid('param');
-    // Read before the delete: the row is what names the event to revoke against.
     const channel = getChannelById(db, id);
-    if (!deleteChannel(db, id)) {
+    if (!channel) {
       return c.json(channelNotFound, 404);
     }
-    if (channel) {
-      revokeChannel(channel.eventId, channel.id, 'access_revoked');
-    }
+    // Before the delete, and in the same synchronous step: the row says whether guests may
+    // hear that the broadcast ended.
+    revokeChannel(channel.eventId, channel.id, 'access_revoked');
+    deleteChannel(db, id);
     return c.body(null, 204);
   })
 

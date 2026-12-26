@@ -29,6 +29,14 @@ export type Notification =
   | { type: 'producer-paused'; eventId: number; channelId: number; slug: string }
   | { type: 'producer-resumed'; eventId: number; channelId: number; slug: string }
   | {
+      /** An admin hid a channel from guests, or showed it to them again. */
+      type: 'visibility-changed';
+      eventId: number;
+      channelId: number;
+      slug: string;
+      hidden: boolean;
+    }
+  | {
       type: 'listeners-changed';
       eventId: number;
       channelId: number;

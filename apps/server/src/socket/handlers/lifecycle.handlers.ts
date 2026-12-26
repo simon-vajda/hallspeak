@@ -19,20 +19,22 @@ import { type ReportsSocket, sendInitialReports } from './reports.handlers';
 
 const log = logger('socket');
 
+type ChannelStatusPayload = {
+  slug: string;
+  online: boolean;
+  muted: boolean;
+  reason?: 'ended' | 'dropped';
+  producerId: string | null;
+  incomingProducerId: string | null;
+};
+
 /** The subset of Server this module needs; a real Server satisfies it. */
 export interface LifecycleServer {
+  except(rooms: string[]): {
+    to(room: string): { emit(event: 'channel:status', payload: ChannelStatusPayload): unknown };
+  };
   to(room: string): {
-    emit(
-      event: 'channel:status',
-      payload: {
-        slug: string;
-        online: boolean;
-        muted: boolean;
-        reason?: 'ended' | 'dropped';
-        producerId: string | null;
-        incomingProducerId: string | null;
-      },
-    ): unknown;
+    emit(event: 'channel:status', payload: ChannelStatusPayload): unknown;
     emit(event: 'media:reset', payload: { reason: 'worker_died' }): unknown;
     emit(event: 'handover:state', payload: HandoverState): unknown;
     emit(event: 'channel:listeners', payload: { slug: string; count: number }): unknown;
@@ -96,6 +98,27 @@ export function releaseSocket(socket: { id: string }, auth: SocketAuth): void {
 }
 
 /**
+ * A hidden channel's status reaches its own studios and nobody else, so neither room will
+ * do: guests are in the event room, and one who joined before it was hidden is still in the
+ * channel's. A row that cannot be read is treated as hidden.
+ */
+function emitStatus(
+  io: LifecycleServer,
+  db: Db,
+  channelId: number,
+  room: string,
+  payload: ChannelStatusPayload,
+): void {
+  if (getChannelById(db, channelId)?.hidden === false) {
+    io.to(room).emit('channel:status', payload);
+    return;
+  }
+  for (const studio of presence.studios(channelId)) {
+    io.to(studio.socketId).emit('channel:status', payload);
+  }
+}
+
+/**
  * The only place in the codebase that turns a published fact into a socket action.
  *
  * The reason decides which action, because the two are not interchangeable. Access
@@ -108,14 +131,14 @@ export function releaseSocket(socket: { id: string }, auth: SocketAuth): void {
 export function applyNotification(io: LifecycleServer, db: Db, notification: Notification): void {
   switch (notification.type) {
     case 'producer-opened':
-      io.to(eventRoom(notification.eventId)).emit('channel:status', {
+      emitStatus(io, db, notification.channelId, eventRoom(notification.eventId), {
         slug: notification.slug,
         ...media.channelStatus(notification.eventId, notification.channelId),
       });
       return;
 
     case 'producer-closed':
-      io.to(eventRoom(notification.eventId)).emit('channel:status', {
+      emitStatus(io, db, notification.channelId, eventRoom(notification.eventId), {
         slug: notification.slug,
         ...media.channelStatus(notification.eventId, notification.channelId),
         reason: notification.reason,
@@ -124,11 +147,38 @@ export function applyNotification(io: LifecycleServer, db: Db, notification: Not
 
     case 'producer-paused':
     case 'producer-resumed':
-      io.to(channelRoom(notification.channelId)).emit('channel:status', {
+      emitStatus(io, db, notification.channelId, channelRoom(notification.channelId), {
         slug: notification.slug,
         ...media.channelStatus(notification.eventId, notification.channelId),
       });
       return;
+
+    /**
+     * Guests are told a hidden channel ended, which is all they may know. They stay in its
+     * room: a page left open does not join again when the channel is shown.
+     */
+    case 'visibility-changed': {
+      const { eventId, channelId, slug, hidden } = notification;
+      const status = media.channelStatus(eventId, channelId);
+      if (!status.online) {
+        return;
+      }
+      if (!hidden) {
+        io.to(eventRoom(eventId)).emit('channel:status', { slug, ...status });
+        return;
+      }
+      io.except(presence.studios(channelId).map((studio) => studio.socketId))
+        .to(eventRoom(eventId))
+        .emit('channel:status', {
+          slug,
+          online: false,
+          muted: false,
+          producerId: null,
+          incomingProducerId: null,
+          reason: 'ended',
+        });
+      return;
+    }
 
     /**
      * Addressed to the claim holder, never to `channelRoom(channelId)`: every listening
