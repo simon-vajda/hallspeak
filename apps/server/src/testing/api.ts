@@ -1,5 +1,3 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 export type ApiRequest = (
@@ -9,29 +7,22 @@ export type ApiRequest = (
 ) => Promise<Response> | Response;
 
 /**
- * The API sub-app, wired to a throwaway migrated database and a throwaway credential file.
- * Every import below is dynamic and DATA_DIR is set before them: env.ts parses
- * process.env at module load and db/index.ts opens a file at module scope, so one static
- * import anywhere in a test file's graph provisions the real ./data/ instead. That is why
- * the auth handles a test needs are returned from here rather than imported directly.
+ * The API sub-app on the process-wide database and credential file, both inside the throwaway
+ * DATA_DIR the setup file created for this test file. Every import below is dynamic so a test
+ * can set another variable first: env.ts parses process.env once, at import.
  * One call per test file: a second returns the same singletons.
  */
 export async function createTestApi() {
-  const dir = mkdtempSync(join(tmpdir(), 'hallspeak-api-'));
-  process.env.DATA_DIR = dir;
-
+  const { env } = await import('../env');
   const { closeDb, db } = await import('../db');
   const { runMigrations } = await import('../db/migrate');
   runMigrations(db);
   const { createAccount, createSession, resetAuth, SESSION_TTL_MS, startAuth } = await import(
     '../core/auth'
   );
-  // Explicit, never the env-derived default: credentialsPath() resolves against whatever
-  // DATA_DIR env.ts happened to parse first, which is the real one if anything loaded env
-  // before this function ran.
-  startAuth(join(dir, 'admin.json'));
+  startAuth();
   const { startAiSettings } = await import('../core/ai-text/settings');
-  startAiSettings(join(dir, 'ai.json'));
+  startAiSettings(join(env.DATA_DIR, 'ai.json'));
   const { apiRoutes } = await import('../http/routes');
 
   return {
@@ -59,7 +50,6 @@ export async function createTestApi() {
     cleanup: () => {
       resetAuth();
       closeDb();
-      rmSync(dir, { recursive: true, force: true });
     },
   };
 }

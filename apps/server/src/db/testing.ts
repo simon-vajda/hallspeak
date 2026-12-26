@@ -6,8 +6,8 @@ import { runMigrations } from './migrate';
 
 /**
  * A real, migrated, throwaway database in its own temp directory; call `cleanup()` when
- * done. Imports `createDb` from ./client, never ./index: loading the singleton would
- * provision ./data/hallspeak.db as a side effect of running the tests.
+ * done. Imports `createDb` from ./client, never ./index: loading the singleton would open a
+ * second database that nothing here uses or closes.
  */
 export function createTestDb(): { db: Db; cleanup: () => void } {
   const dir = mkdtempSync(join(tmpdir(), 'hallspeak-test-'));
