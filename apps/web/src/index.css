@@ -29,6 +29,9 @@
   --color-warn-muted: var(--warn-muted);
   --color-warn-border: var(--warn-border);
 
+  /* The wash behind a number in running text. Foreground and muted type both stay readable on it. */
+  --color-number-muted: var(--number-muted);
+
   /* Inset self-check panel inside report surface. It needs its own role because `secondary`
      and `popover` deliberately collapse to one colour in dark mode. */
   --color-check-surface: var(--check-surface);
@@ -239,6 +242,8 @@
   --warn-on-muted: oklch(0.475 0.097 77.6); /* #7A5406 */
   --warn-muted: oklch(0.958 0.032 85.5); /* #FBF0D9 */
   --warn-border: oklch(0.898 0.061 88.4); /* #EEDCB0 */
+
+  --number-muted: oklch(0.9 0.055 250); /* #C3E2FF */
 }
 
 .dark {
@@ -290,6 +295,8 @@
   --warn-on-muted: oklch(0.842 0.129 86.3); /* #F0C560 */
   --warn-muted: oklch(0.345 0.048 84); /* #45371A */
   --warn-border: oklch(0.416 0.061 87.8); /* #5A4A22 */
+
+  --number-muted: oklch(0.35 0.08 250); /* #143C62 */
 }
 
 /* Hover as a wash *over* the control's own fill rather than a replacement of it: a

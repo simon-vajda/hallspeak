@@ -4,7 +4,8 @@ description: Show interpreters what the speaker is saying, transcribed and machi
 ---
 
 AI text is an optional aid for interpreters. While they are on air, the speaker studio shows
-what is being said on another channel, in the original and translated into their language.
+what is being said on another channel, translated into their language. It is machine text and can
+be wrong.
 Guests never see it, and it makes no audio.
 
 It needs an account with [Soniox](https://soniox.com), a paid service outside your server.
@@ -40,6 +41,8 @@ settings, takes a few sentences: the topic, the names of the speakers, unusual w
 
 Go live on the source channel and on the interpreter's channel. The **AI text** panel appears in
 the interpreter's studio, and the first words follow a few seconds after somebody speaks.
+The panel shows the translation; **Show original** adds the words as they were spoken, and the
+browser remembers the choice. Numbers are highlighted, Bible references such as 3:16 included.
 
 ## What it costs
 

@@ -13,6 +13,13 @@ export function isAtEnd({ scrollTop, scrollHeight, clientHeight }: ScrollPositio
   return scrollHeight - clientHeight - scrollTop <= END_TOLERANCE_PX;
 }
 
+export function isReflowed(
+  now: Omit<ScrollPosition, 'scrollTop'>,
+  pinned: Omit<ScrollPosition, 'scrollTop'>,
+): boolean {
+  return now.scrollHeight !== pinned.scrollHeight || now.clientHeight !== pinned.clientHeight;
+}
+
 /**
  * Keeps the end of a growing text in view until its reader scrolls up, and again from when they
  * return to the end. `content` is whatever makes the text grow.
@@ -23,6 +30,7 @@ export function useFollowScroll(
 ): { following: boolean; onScroll: () => void; toLatest: () => void } {
   const [following, setFollowing] = useState(true);
   const followingRef = useRef(true);
+  const pinnedSize = useRef({ scrollHeight: 0, clientHeight: 0 });
 
   const follow = useCallback((next: boolean) => {
     followingRef.current = next;
@@ -33,6 +41,10 @@ export function useFollowScroll(
     const element = ref.current;
     if (element && followingRef.current) {
       element.scrollTop = element.scrollHeight;
+      pinnedSize.current = {
+        scrollHeight: element.scrollHeight,
+        clientHeight: element.clientHeight,
+      };
     }
   }, [ref]);
 
@@ -51,10 +63,17 @@ export function useFollowScroll(
   }, [ref, pin]);
 
   const onScroll = useCallback(() => {
-    if (ref.current) {
-      follow(isAtEnd(ref.current));
+    const element = ref.current;
+    if (!element) {
+      return;
     }
-  }, [ref, follow]);
+    // A reflow moves the text too, and its scroll event comes before the resize is observed.
+    if (followingRef.current && isReflowed(element, pinnedSize.current)) {
+      pin();
+      return;
+    }
+    follow(isAtEnd(element));
+  }, [ref, follow, pin]);
 
   const toLatest = useCallback(() => {
     follow(true);
