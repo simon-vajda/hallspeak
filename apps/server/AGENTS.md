@@ -92,8 +92,8 @@ Rules local to the server. Repo-wide rules, the socket protocol and versioning l
 
 ## Tests
 
-- `testing/api.ts` sets `DATA_DIR` before **dynamically** importing `../db`; a static import would provision the real `./data/hallspeak.db`.
-- A test reaches `core/auth` **only** through `createTestApi()` (`signInAsAdmin`, `createSession`, `resetAuth`, `SESSION_TTL_MS`). A static `import … from '../core/auth'` anywhere in a test's graph loads `env.ts` early, and `resetAuth()` then deletes the operator's real `admin.json`. `createTestApi` passes an explicit `admin.json` path to `startAuth()` for the same reason.
+- `testing/setup.ts`, a Vitest setup file, points `DATA_DIR` at a throwaway directory before a test file's imports run, so no import order can reach the real `./data`. Set `DATA_DIR` nowhere else in a test: `env.ts` reads it once, at import. `testing/setup.test.ts` guards this.
+- A route test gets the API, database and auth handles from `createTestApi()`, which runs the migrations and starts auth and AI settings. It imports everything dynamically so a test can set another variable, such as `WEB_ROOT`, before calling it; such a test must not import anything that loads `env.ts` statically.
 
 ## Deployment
 
