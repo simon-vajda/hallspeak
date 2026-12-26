@@ -1,6 +1,6 @@
 import { CircleHelp, Radio } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { cn } from '@/lib/utils';
+import { Callout } from '@/components/admin/callout';
 
 /**
  * The line a destructive admin dialog gains when the thing it is about to take down is on
@@ -17,17 +17,14 @@ export function LiveWarning({
   children: ReactNode;
 }) {
   const live = tone === 'live';
-  const Icon = live ? Radio : CircleHelp;
 
   return (
-    <p
-      className={cn(
-        'flex items-start gap-2 rounded-md px-3 py-2.5',
-        live ? 'bg-destructive-muted text-destructive' : 'bg-secondary text-muted-foreground',
-      )}
+    <Callout
+      tone={live ? 'destructive' : 'neutral'}
+      icon={live ? <Radio aria-hidden /> : <CircleHelp aria-hidden />}
+      className={live ? undefined : 'bg-secondary'}
     >
-      <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
-      <span>{children}</span>
-    </p>
+      {children}
+    </Callout>
   );
 }

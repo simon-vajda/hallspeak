@@ -3,8 +3,7 @@ import { AccountMenu } from '@/components/admin/account-menu';
 import { LogoLockup } from '@/components/logo-lockup';
 import { cn } from '@/lib/utils';
 
-// Events is the only tab: there is no settings surface, and a control that cannot be used is
-// a promise the app can't keep.
+// Events is the only tab: settings are visited once in a while and open from the account menu.
 export function AdminHeader({
   className,
   innerClassName,
