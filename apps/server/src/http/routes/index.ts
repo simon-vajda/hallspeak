@@ -3,6 +3,7 @@ import { defaultHook } from '../default-hook';
 import { passwordChangeRateLimit } from '../middleware/rate-limit.middleware';
 import { requireAdmin } from '../middleware/require-admin.middleware';
 import { adminAccountRoutes } from './admin/account.routes';
+import { adminAiSettingsRoutes } from './admin/ai-settings.routes';
 import { adminChannelRoutes } from './admin/channels.routes';
 import { adminEventRoutes } from './admin/events.routes';
 import { adminLiveRoutes } from './admin/live.routes';
@@ -26,4 +27,5 @@ export const apiRoutes = app
   .route('/', adminEventRoutes)
   .route('/', adminChannelRoutes)
   .route('/', adminLiveRoutes)
-  .route('/', adminAccountRoutes);
+  .route('/', adminAccountRoutes)
+  .route('/', adminAiSettingsRoutes);

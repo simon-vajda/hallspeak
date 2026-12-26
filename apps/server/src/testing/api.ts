@@ -30,6 +30,8 @@ export async function createTestApi() {
   // DATA_DIR env.ts happened to parse first, which is the real one if anything loaded env
   // before this function ran.
   startAuth(join(dir, 'admin.json'));
+  const { startAiSettings } = await import('../core/ai-text/settings');
+  startAiSettings(join(dir, 'ai.json'));
   const { apiRoutes } = await import('../http/routes');
 
   return {
