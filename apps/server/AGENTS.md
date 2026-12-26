@@ -24,12 +24,12 @@ Rules local to the server. Repo-wide rules, the socket protocol and versioning l
 - `migrate.ts` resolves migrations against `import.meta.dirname` (they ship at `dist/migrations`); `DATA_DIR` resolves against the working directory, because the database is user data.
 - The four pragmas in `createDb` are non-defaults. `foreign_keys` is per-connection and silently inert when unset, hence its test.
 - `drizzle-zod` is deliberately absent. Row types come from `$inferSelect`/`$inferInsert`; API schemas are never derived from tables.
-- Tables `events` and `channels`, both default disabled, no lifecycle column. `pin` and `speaker_code` are regenerable natural keys, never primary keys. A channel `slug` is immutable and unique within its event (`channels_event_id_slug_unique`).
+- Tables `events` and `channels`, both default disabled, no lifecycle column. Channel lookups are split by audience: a guest lookup leaves hidden channels out, and a studio reaches its own channel through its speaker authorization. A new caller has to choose one. `pin` and `speaker_code` are regenerable natural keys, never primary keys. A channel `slug` is immutable and unique within its event (`channels_event_id_slug_unique`).
 - The admin events list issues one `listChannels` per event — deliberate at this scale.
 
 ## HTTP
 
-- 404 parity: disabled event, disabled channel and unknown PIN produce byte-identical responses (test in `http/routes/events.routes.test.ts`). Channel lookup checks existence before the speaker code. Failed public lookups are rate limited per IP (burst 20, refill 1/s) with a smaller global budget, charged on 404 only.
+- 404 parity: disabled event, disabled channel, hidden channel and unknown PIN produce byte-identical responses (test in `http/routes/events.routes.test.ts`). Channel lookup checks existence before the speaker code. Failed public lookups are rate limited per IP (burst 20, refill 1/s) with a smaller global budget, charged on 404 only.
 - `http/spa.routes.ts` serves the production SPA: every Vite output is static except `index.html`, read once at boot. It requires the single `hallspeak:metadata` marker pair and replaces only the escaped title/description tags and an absolute `og:image` built from the request origin (forwarded scheme and host believed only from `TRUSTED_PROXY_IPS`). Exact event/channel URLs get indexed lookups and event/listener/speaker metadata; missing or disabled resources return the shell with 404, a stale non-empty speaker code with 403. The speaker code is compared, never rendered. Page lookups share the public rate-limit buckets. Rendered shells are `no-cache`; `/assets/*` stay immutable. A missing web build is normal in development; a present build with no usable index is fatal.
 
 ## Auth
@@ -55,7 +55,16 @@ Rules local to the server. Repo-wide rules, the socket protocol and versioning l
 - `core/reports.ts`: per-channel process-memory tally — five problem categories in a five-minute window, a positive `Audio sounds good now` tally in a 30-second window, a two-minute per-socket category cooldown, one unref'd timer per channel at the next expiry. An accepted problem opens a connection-scoped feedback episode; its positive follow-up clears that connection's active entries but keeps hidden timestamps until the cooldown passes. Confirmation, disconnect or a deliberate end closes the episode. Cooldown bounds a connection, not a person — accepted; do not key on address or a client identifier.
 - `core/listener-history.ts`: per-channel process-memory series of coalesced listener counts, appended only on a change and pruned to the shared window plus the newest point before it. It belongs to the claim's `startedAt`, not to a producer, so a speaker reconnect, a handover and a take-over all continue one broadcast while a new `startedAt` resets it. Recorded in the `ListenerCountPublisher`'s `publish` wrapper, so every point is a change somebody could see. Forgotten beside `reports.forgetChannel` on a deliberate end and on revocation — **never on room close**, because a dead worker keeps the claim while clients renegotiate and forgetting there would redraw the hour behind it as a flat zero.
 - Reports and listener counts are seeded on `claim-changed` to the socket that acquired or rebound the claim, not on connect; the connect handler re-seeds a studio that already holds it (a rebind publishes before Socket.IO can address the socket). The handover snapshot **is** sent unconditionally on connect. All report guards (membership, producer, cooldown) are server-side; a non-member gets the same `not_found` as an unknown slug.
-- `core/notifications.ts` is a typed subscribe registry for events originating in `core/`; `socket/index.ts` is its only subscriber and the only place an eviction becomes a disconnect. `EvictionReason` is `worker_died` or `access_revoked` only. Revoking a channel evicts **every** studio socket on it.
+- `core/notifications.ts` is a typed subscribe registry for events originating in `core/`; `socket/index.ts` is the only subscriber that reaches clients and the only place an eviction becomes a disconnect. `logging/`, the audio tap and the AI text streams subscribe too. `EvictionReason` is `worker_died` or `access_revoked` only. Revoking a channel evicts **every** studio socket on it.
+
+## AI text (`core/ai-text`)
+
+- `streams.ts` has one reconcile step: it reads the current state (key, setup, source producer and mute, on-air studios showing the panel) and opens or closes the difference. Whatever changes calls it; nothing else starts or stops a stream, so reconnects, handovers and admin edits may arrive in any order.
+- A stream is keyed by source channel and target language and shared by every studio that wants it. The provider charges for open time, so it closes at once when nobody reads it, and `SOURCE_GRACE_MS` (10 s) after the source mutes or drops.
+- `provider.ts` is the provider seam, `soniox.ts` and `soniox-models.ts` the only files that know Soniox. An adapter sorts failures into classes; the stream manager owns the retry timing. A failure only an admin can end is still retried every minute, which is how text returns without a visit.
+- An exception escaping a WebSocket listener or a timer ends the process and with it all audio. Every such callback runs behind a guard that turns it into a failure of that one stream.
+- `core/media/tap.ts` reads a channel's audio over a direct transport that belongs to no peer, so a tap is invisible to listener counts, swap windows and idle teardown. Opus is passed on in Ogg without decoding, and the gaps a silent microphone leaves are filled: `docs/solutions/integration-issues/fill-opus-dtx-gaps-before-streaming-speech-recognition.md`.
+- The key lives in `DATA_DIR/ai.json` (atomic write, mode 0600), keyed by feature. Unlike `admin.json`, a damaged file is logged and treated as no key: it must not stop a server that carries audio. No response returns the key, not even in part.
 
 ## Socket implementation
 
@@ -73,7 +82,7 @@ Rules local to the server. Repo-wide rules, the socket protocol and versioning l
 
 ## Environment
 
-- `DATA_DIR` holds both user-data files, `hallspeak.db` and `admin.json`; each filename lives with its owner.
+- `DATA_DIR` holds the user-data files, `hallspeak.db`, `admin.json` and `ai.json`; each filename lives with its owner.
 - `TRUSTED_PROXY_IPS` — optional, comma-separated, unset by default. A listed proxy sending no forwarded header, and a forwarded header from an unlisted address (including while the list is empty), each warn once per process (the second once per observed address); both are otherwise silent.
 - `LOG_LEVEL` — `error`, `warn`, `info`, `debug` or `trace`, defaulting to `info`. A Zod enum, so an unknown value refuses to boot rather than silently picking a level. `env.ts` keeps its own `console.error`: it fires before a parsed environment exists, and routing it through the logger would be an import cycle.
 - `LOG_DIR` — where the rotated NDJSON copy is written, defaulting to `logs` under `DATA_DIR` (derived in the object-level `transform`, since a field cannot read a sibling). Unset takes that default; empty declines the file target. The directory is proved writable before the target is built, because a failing target takes its sibling down with it and stdout must survive an operator's bad path.
