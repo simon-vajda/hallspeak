@@ -23,6 +23,7 @@ import { RoomRegistry } from './registry';
 export type { ChannelBroadcastStatus } from './room';
 
 import { type ChannelBroadcastStatus, markClosing, type Room } from './room';
+import { type ChannelTap, openTap, type TapHandlers } from './tap';
 import { type WorkerFactory, WorkerPool } from './workers';
 
 const log = logger('media');
@@ -41,6 +42,8 @@ export interface MediaContext {
   /** The studio page behind this connection; null for a listener, who may not produce. */
   sessionId?: string | null;
 }
+
+export type { ChannelTap, OpusPacket } from './tap';
 
 export interface StartMediaOptions {
   net: MediaNetworkConfig;
@@ -786,6 +789,16 @@ function consumerChannel(consumer: types.Consumer): { channelId?: number; slug: 
 
 export async function closeConsumer(ctx: MediaContext, consumerId: string): Promise<void> {
   state?.registry.get(ctx.eventId)?.peer(ctx.socketId)?.closeConsumer(consumerId);
+}
+
+// --- taps ---------------------------------------------------------------------
+
+/** Reads a channel's audio in this process until closed, across mutes and reconnects. */
+export function tapChannel(
+  channel: { eventId: number; channelId: number },
+  handlers: TapHandlers,
+): ChannelTap {
+  return openTap(channel, () => state?.registry.get(channel.eventId), handlers);
 }
 
 // --- visibility ---------------------------------------------------------------

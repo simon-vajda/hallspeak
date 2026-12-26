@@ -16,7 +16,12 @@ import type { WorkerFactory } from './workers';
 const seq = { producer: 0, consumer: 0, transport: 0, iceRestart: 0 };
 
 /** Failure controls make post-success notification ordering observable in facade tests. */
-export const fakeMediaControls = { refuseConsume: false, failPause: false, failResume: false };
+export const fakeMediaControls = {
+  refuseConsume: false,
+  failPause: false,
+  failResume: false,
+  failTap: false,
+};
 
 let currentWorker: FakeWorker | undefined;
 let announcedListenInfos: types.TransportListenInfo[] = [];
@@ -214,6 +219,22 @@ class FakeRouter {
     });
   }
 
+  async createDirectTransport() {
+    if (fakeMediaControls.failTap) {
+      throw new Error('direct transport failed');
+    }
+    const transport = new FakeTransport(nextId('transport'), this);
+    const consume = transport.consume;
+    transport.consume = async (options) => {
+      const consumer = await consume(options);
+      consumer.paused = false;
+      directConsumers.add(consumer);
+      consumer.observer.once('close', () => directConsumers.delete(consumer));
+      return consumer;
+    };
+    return transport;
+  }
+
   registerConsumer(consumer: FakeConsumer): void {
     const existing = this.consumersByProducer.get(consumer.producerId) ?? [];
     existing.push(consumer);
@@ -236,6 +257,22 @@ class FakeWorker extends EventEmitter {
   }
   die() {
     this.emit('died', new Error('worker died'));
+  }
+}
+
+const directConsumers = new Set<FakeConsumer>();
+
+/** Which producers are being read inside this process right now. */
+export function tappedProducers(): string[] {
+  return [...directConsumers].map((consumer) => consumer.producerId);
+}
+
+/** What a speaker's browser sending one packet looks like to a tap. */
+export function sendRtp(producerId: string, packet: Buffer): void {
+  for (const consumer of directConsumers) {
+    if (consumer.producerId === producerId) {
+      consumer.emit('rtp', packet);
+    }
   }
 }
 
@@ -263,6 +300,8 @@ export async function startFakeMedia(options: FakeMediaOptions = {}): Promise<()
   fakeMediaControls.refuseConsume = false;
   fakeMediaControls.failPause = false;
   fakeMediaControls.failResume = false;
+  fakeMediaControls.failTap = false;
+  directConsumers.clear();
   currentWorker = undefined;
   announcedListenInfos = [];
   announcedByPool = options.announcedIp ?? '203.0.113.1';
