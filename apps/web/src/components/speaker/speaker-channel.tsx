@@ -32,6 +32,10 @@ export function SpeakerChannel({
     cancelHandover,
     confirmHandover,
     takeOver,
+    studioSettings,
+    aiTextStatus,
+    aiText,
+    showAiTextPanel,
     socket,
   } = useSocket(
     {
@@ -62,6 +66,10 @@ export function SpeakerChannel({
       onCancelHandover={cancelHandover}
       onConfirmHandover={confirmHandover}
       onTakeOver={takeOver}
+      settings={studioSettings}
+      aiTextStatus={aiTextStatus}
+      aiText={aiText}
+      onShowAiTextPanel={showAiTextPanel}
     />
   );
 }
