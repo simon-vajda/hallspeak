@@ -55,7 +55,7 @@ export class OggOpusPacker {
   private granule = 0;
   private expected: number | null = null;
 
-  header(): Buffer {
+  header(): Buffer<ArrayBuffer> {
     const head = Buffer.alloc(19);
     head.write('OpusHead', 0);
     head.writeUInt8(1, 8);
@@ -67,7 +67,7 @@ export class OggOpusPacker {
   }
 
   /** A page once a tenth of a second is ready, and null until then. */
-  push({ payload, timestamp }: OpusPacket): Buffer | null {
+  push({ payload, timestamp }: OpusPacket): Buffer<ArrayBuffer> | null {
     if (this.expected !== null) {
       const gap = (timestamp - this.expected) | 0;
       // A duplicate, or one overtaken on the way: the place it belonged in is already filled.
@@ -86,7 +86,7 @@ export class OggOpusPacker {
     return this.pendingSamples >= PAGE_SAMPLES ? this.flush() : null;
   }
 
-  flush(): Buffer | null {
+  flush(): Buffer<ArrayBuffer> | null {
     if (this.packets.length === 0) {
       return null;
     }
@@ -100,7 +100,7 @@ export class OggOpusPacker {
     this.pendingSamples += samples;
   }
 
-  private page(packets: Buffer[], flags: number): Buffer {
+  private page(packets: Buffer[], flags: number): Buffer<ArrayBuffer> {
     const lacing = packets.flatMap(({ length }) => [
       ...Array<number>(Math.floor(length / 255)).fill(255),
       length % 255,
