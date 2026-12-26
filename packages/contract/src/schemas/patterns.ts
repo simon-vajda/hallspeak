@@ -18,3 +18,5 @@ export const PASSWORD_MAX_LENGTH = 128;
 export const PASSWORD_NUMBER_PATTERN = /\d/;
 
 export const PASSWORD_SPECIAL_PATTERN = /[^A-Za-z0-9]/;
+
+export const AI_TEXT_CONTEXT_MAX_LENGTH = 5000;

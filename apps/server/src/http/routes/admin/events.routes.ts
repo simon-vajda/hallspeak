@@ -13,6 +13,7 @@ import { revokeEvent } from '../../../core/media';
 import { db } from '../../../db';
 import { isUniqueViolation } from '../../../db/errors';
 import type { EventRow } from '../../../db/schema';
+import { AppError } from '../../../lib/problem';
 import { defaultHook } from '../../default-hook';
 import { toAdminChannel } from '../../mappers/channels.mapper';
 import { toAdminEvent } from '../../mappers/events.mapper';
@@ -27,7 +28,7 @@ const eventNotFound = { code: 'not_found', message: 'No such event.' } as const;
  * Event-scoped revocation, published once against the event rather than once per known
  * peer. A regenerated PIN has to remove listeners who hold no media at all, and `core/`
  * has no socket id for them — the socket layer resolves the event against its own room
- * membership instead. Always after the write commits.
+ * membership instead. An update commits first; a delete comes after.
  */
 function revokeAllAccess(eventId: number): void {
   revokeEvent(
@@ -70,13 +71,14 @@ export const adminEventRoutes = new OpenAPIHono({ defaultHook })
 
   .openapi(routes.adminDeleteEvent, (c) => {
     const { id } = c.req.valid('param');
-    // Read the channel ids before the cascade takes the rows with the event.
-    const channelIds = listChannels(db, id).map((channel) => channel.id);
-    if (!deleteEvent(db, id)) {
+    if (!getEventById(db, id)) {
       return c.json(eventNotFound, 404);
     }
+    // Before the delete, and in the same synchronous step: the channel rows say whether
+    // guests may hear that a broadcast ended.
+    revokeAllAccess(id);
     // Channels go with it by ON DELETE cascade, inert without the foreign_keys pragma.
-    revokeEvent(id, channelIds, 'access_revoked');
+    deleteEvent(db, id);
     return c.body(null, 204);
   })
 
@@ -100,6 +102,9 @@ export const adminEventRoutes = new OpenAPIHono({ defaultHook })
     try {
       return c.json(toAdminChannel(createChannel(db, id, c.req.valid('json'))), 201);
     } catch (err) {
+      if (err instanceof AppError) {
+        return c.json({ code: err.code, message: err.message }, 400);
+      }
       // The composite unique on (event_id, slug) is the check: a pre-read would race it.
       if (!isUniqueViolation(err)) {
         throw err;

@@ -113,12 +113,19 @@ describe('redaction', () => {
         currentPassword: 'hunter2',
         newPassword: 'hunter3',
         passwordHash: 'scrypt$...',
+        apiKey: 'provider-key',
+        api_key: 'provider-key',
+        aiTextContext: 'Simeon',
+        ai_text_context: 'Simeon',
+        context: 'Simeon',
       },
       'handshake accepted',
     );
 
     const serialized = JSON.stringify(records[0]);
     for (const value of [
+      'provider-key',
+      'Simeon',
       '123456',
       'abcdef',
       'sess-one',

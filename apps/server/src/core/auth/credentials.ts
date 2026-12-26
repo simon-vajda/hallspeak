@@ -1,6 +1,7 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { env } from '../../env';
+import { writePrivateJson } from '../../lib/private-file';
 
 export interface StoredAccount {
   username: string;
@@ -55,14 +56,6 @@ export function readCredentials(path: string): StoredAccount | null {
   return { username: account.username, passwordHash: account.passwordHash };
 }
 
-/**
- * Written to a sibling temporary file and renamed over the target, so a NAS losing power
- * mid-write leaves the old file rather than a half-written one indistinguishable from
- * corruption. 0600 keeps the hash no more readable than the database beside it.
- */
 export function writeCredentials(path: string, account: StoredAccount): void {
-  mkdirSync(dirname(path), { recursive: true });
-  const temp = `${path}.${process.pid}.tmp`;
-  writeFileSync(temp, `${JSON.stringify(account, null, 2)}\n`, { mode: 0o600 });
-  renameSync(temp, path);
+  writePrivateJson(path, account);
 }

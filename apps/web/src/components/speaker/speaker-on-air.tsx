@@ -6,16 +6,17 @@ import type {
 import { isLinkUp, type LinkState } from '@hallspeak/client-core/media';
 import type { components } from '@hallspeak/contract/openapi';
 import { Mic, MicOff } from 'lucide-react';
-import { useLayoutEffect, useState } from 'react';
+import { type ComponentProps, useLayoutEffect, useState } from 'react';
 import { AppHeader } from '@/components/app-header';
 import { ConnectionLine } from '@/components/connection-line';
 import { PlayTarget } from '@/components/play-target';
+import { AiTextPanel } from '@/components/speaker/ai-text-panel';
 import { AudioSettings } from '@/components/speaker/audio-settings';
 import { EndBroadcastDialog } from '@/components/speaker/end-broadcast-dialog';
+import { GuestAccessLine } from '@/components/speaker/guest-access-line';
 import { HandoverPrompt } from '@/components/speaker/handover-prompt';
 import { InputLevelPanel } from '@/components/speaker/input-level-panel';
 import { ListenerHistoryPanel } from '@/components/speaker/listener-history-panel';
-import { ListenerPageLink } from '@/components/speaker/listener-page-link';
 import { ListenerReports } from '@/components/speaker/listener-reports';
 import { OnAirStats } from '@/components/speaker/on-air-stats';
 import { ScreenAwakeNotice } from '@/components/speaker/screen-awake-notice';
@@ -26,7 +27,7 @@ import type { AudioPreferences } from '@/lib/audio/preferences';
 import type { useMicCapture } from '@/lib/audio/use-mic-capture';
 import { useScreenWakeLock } from '@/lib/use-screen-wake-lock';
 import { cn } from '@/lib/utils';
-import { type BroadcastState, studioBadge } from './speaker-studio-state';
+import { type BroadcastState, type GuestAccess, studioBadge } from './speaker-studio-state';
 
 type PublicChannel = components['schemas']['PublicChannel'];
 
@@ -45,6 +46,8 @@ export function SpeakerOnAir({
   pin,
   mic,
   startedAt,
+  guests,
+  aiTextPanel,
   listeners,
   listenerHistory,
   reports,
@@ -68,6 +71,9 @@ export function SpeakerOnAir({
   mic: ReturnType<typeof useMicCapture>;
   /** When the channel went on air, across every interpreter who has held it. */
   startedAt: number | null;
+  guests: GuestAccess;
+  /** Null when the channel has no AI text. */
+  aiTextPanel: ComponentProps<typeof AiTextPanel> | null;
   listeners: number | undefined;
   /** This channel's recent counts, or undefined while none has been sent to this studio. */
   listenerHistory: AnchoredListenerPoint[] | undefined;
@@ -108,7 +114,7 @@ export function SpeakerOnAir({
       >
         End broadcast
       </Button>
-      <ListenerPageLink pin={pin} slug={channel.slug} className="mt-3" />
+      <GuestAccessLine access={guests} pin={pin} slug={channel.slug} className="mt-3" />
     </div>
   );
 
@@ -162,14 +168,17 @@ export function SpeakerOnAir({
           <div className="mt-4.5 flex flex-col gap-2.5 lg:mt-0 lg:gap-4">
             <ScreenAwakeNotice status={wakeLock} />
             <ListenerReports rows={reports} resolution={reportResolution} known={reportsKnown} />
-            <OnAirStats startedAt={startedAt} listeners={listeners} />
+            {aiTextPanel ? <AiTextPanel {...aiTextPanel} /> : null}
+            <OnAirStats startedAt={startedAt} listeners={listeners} guests={guests} />
             <InputLevelPanel analyser={mic.analyser} muted={isMuted} />
             <AudioSettings
               mic={mic}
               preferences={preferences}
               onPreferencesChange={onPreferencesChange}
             />
-            <ListenerHistoryPanel history={listenerHistory} />
+            {guests === 'hidden' ? null : (
+              <ListenerHistoryPanel history={guests === 'open' ? listenerHistory : undefined} />
+            )}
           </div>
         </div>
 

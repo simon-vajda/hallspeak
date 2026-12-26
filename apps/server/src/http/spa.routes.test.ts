@@ -64,6 +64,12 @@ beforeAll(async () => {
     () => SPEAKER_CODE,
   );
   createChannel(db, event.id, { slug: 'hidden', name: 'Hidden' }, () => 'hidden-secret');
+  createChannel(
+    db,
+    event.id,
+    { slug: 'original', name: 'Original', enabled: true, hidden: true },
+    () => 'original-secret',
+  );
   createEvent(db, { name: 'No Description', enabled: true }, () => '123457');
   createEvent(db, { name: 'Disabled Event' }, () => '123458');
 
@@ -244,13 +250,32 @@ describe('public-link metadata', () => {
     const missingChannel = await app.request('/events/123456/missing', undefined, from('10.0.1.3'));
     const disabledChannel = await app.request('/events/123456/hidden', undefined, from('10.0.1.4'));
 
-    const bodies = await Promise.all(
-      [missingEvent, disabledEvent, missingChannel, disabledChannel].map((response) =>
-        response.text(),
-      ),
+    const hiddenChannel = await app.request('/events/123456/original', undefined, from('10.0.1.5'));
+    const hiddenWrongCode = await app.request(
+      '/events/123456/original?speaker_code=wrong',
+      undefined,
+      from('10.0.1.6'),
     );
+    const responses = [
+      missingEvent,
+      disabledEvent,
+      missingChannel,
+      disabledChannel,
+      hiddenChannel,
+      hiddenWrongCode,
+    ];
+
+    const bodies = await Promise.all(responses.map((response) => response.text()));
 
     expect(new Set(bodies).size).toBe(1);
+    expect(new Set(responses.map((response) => response.status))).toEqual(new Set([404]));
+  });
+
+  it('renders speaker metadata for a hidden channel with its own code', async () => {
+    const response = await app.request('/events/123456/original?speaker_code=original-secret');
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('Sunday Service - Original | Hallspeak');
   });
 
   it('escapes event and channel content in text and attributes', async () => {

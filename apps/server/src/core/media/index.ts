@@ -21,8 +21,10 @@ import { discoverReflexiveAddress } from './reflexive-address';
 import { RoomRegistry } from './registry';
 
 export type { ChannelBroadcastStatus } from './room';
+export { OFFLINE } from './room';
 
-import { type ChannelBroadcastStatus, markClosing, type Room } from './room';
+import { type ChannelBroadcastStatus, markClosing, OFFLINE, type Room } from './room';
+import { type ChannelTap, openTap, type TapHandlers } from './tap';
 import { type WorkerFactory, WorkerPool } from './workers';
 
 const log = logger('media');
@@ -41,6 +43,8 @@ export interface MediaContext {
   /** The studio page behind this connection; null for a listener, who may not produce. */
   sessionId?: string | null;
 }
+
+export type { ChannelTap, OpusPacket } from './tap';
 
 export interface StartMediaOptions {
   net: MediaNetworkConfig;
@@ -246,14 +250,7 @@ export function isOnline(eventId: number, channelId: number): boolean {
 
 /** Current producer existence, pause state and identity, read together so they cannot disagree. */
 export function channelStatus(eventId: number, channelId: number): ChannelBroadcastStatus {
-  return (
-    state?.registry.get(eventId)?.channelStatus(channelId) ?? {
-      online: false,
-      muted: false,
-      producerId: null,
-      incomingProducerId: null,
-    }
-  );
+  return state?.registry.get(eventId)?.channelStatus(channelId) ?? OFFLINE;
 }
 
 /**
@@ -786,6 +783,33 @@ function consumerChannel(consumer: types.Consumer): { channelId?: number; slug: 
 
 export async function closeConsumer(ctx: MediaContext, consumerId: string): Promise<void> {
   state?.registry.get(ctx.eventId)?.peer(ctx.socketId)?.closeConsumer(consumerId);
+}
+
+// --- taps ---------------------------------------------------------------------
+
+/** Reads a channel's audio in this process until closed, across mutes and reconnects. */
+export function tapChannel(
+  channel: { eventId: number; channelId: number },
+  handlers: TapHandlers,
+): ChannelTap {
+  return openTap(channel, () => state?.registry.get(channel.eventId), handlers);
+}
+
+// --- visibility ---------------------------------------------------------------
+
+/**
+ * Hiding a channel takes it from its guests and leaves its broadcaster on air, which is why
+ * it is not a revocation. Consumers close before the fact is published, so nobody is told
+ * the channel is gone while they still receive it.
+ */
+export function setChannelHidden(
+  channel: { eventId: number; channelId: number; slug: string },
+  hidden: boolean,
+): void {
+  if (hidden) {
+    state?.registry.get(channel.eventId)?.closeConsumers(channel.channelId);
+  }
+  notifications.publish({ type: 'visibility-changed', ...channel, hidden });
 }
 
 // --- revocation ---------------------------------------------------------------

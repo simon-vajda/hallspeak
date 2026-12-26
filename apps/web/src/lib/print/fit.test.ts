@@ -12,7 +12,11 @@ const METRICS: PrintMetrics = {
 const TEXTS = originalTexts({
   name: 'Sunday Service',
   description: 'Coffee afterwards.',
-  channels: ['English', 'Deutsch', 'Español'].map((name) => ({ name, enabled: true })),
+  channels: ['English', 'Deutsch', 'Español'].map((name) => ({
+    name,
+    enabled: true,
+    hidden: false,
+  })),
 });
 
 function pageOf(template: (typeof PRINT_TEMPLATES)[number], changes: Partial<PrintTexts> = {}) {

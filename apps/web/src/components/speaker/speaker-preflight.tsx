@@ -4,10 +4,10 @@ import { Mic } from 'lucide-react';
 import { useLayoutEffect } from 'react';
 import { AppHeader } from '@/components/app-header';
 import { ConnectionLine } from '@/components/connection-line';
+import { GuestAccessLine } from '@/components/speaker/guest-access-line';
 import { HandoverAlert } from '@/components/speaker/handover-alert';
 import { HandoverCountdown, useHandoverRemaining } from '@/components/speaker/handover-countdown';
 import { InputLevelPanel } from '@/components/speaker/input-level-panel';
-import { ListenerPageLink } from '@/components/speaker/listener-page-link';
 import { MicPanel } from '@/components/speaker/mic-panel';
 import { StudioTitle } from '@/components/speaker/studio-title';
 import { Button } from '@/components/ui/button';
@@ -21,7 +21,7 @@ import {
   preflightActionLabel,
   preflightAlert,
 } from '@/lib/handover-copy';
-import { type PreflightAction, studioBadge } from './speaker-studio-state';
+import { type GuestAccess, type PreflightAction, studioBadge } from './speaker-studio-state';
 
 type PublicChannel = components['schemas']['PublicChannel'];
 
@@ -30,6 +30,7 @@ export function SpeakerPreflight({
   pin,
   channel,
   speakerCode,
+  guests,
   mic,
   preferences,
   onPreferencesChange,
@@ -47,6 +48,7 @@ export function SpeakerPreflight({
   pin: string;
   channel: PublicChannel;
   speakerCode: string;
+  guests: GuestAccess;
   mic: ReturnType<typeof useMicCapture>;
   preferences: AudioPreferences;
   onPreferencesChange: (patch: Partial<AudioPreferences>) => void;
@@ -185,7 +187,7 @@ export function SpeakerPreflight({
                 <br />
                 Speaker link · code ends {speakerCode.slice(-4)}
               </p>
-              <ListenerPageLink pin={pin} slug={channel.slug} className="mt-4" />
+              <GuestAccessLine access={guests} pin={pin} slug={channel.slug} className="mt-4" />
             </div>
           </div>
         </div>

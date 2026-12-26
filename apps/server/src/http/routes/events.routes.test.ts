@@ -15,6 +15,7 @@ let live: { pin: string; slug: string; speakerCode: string; channelId: number; e
 let disabledEvent: { pin: string };
 let disabledChannel: { pin: string; slug: string; speakerCode: string };
 let otherChannelCode: string;
+let hiddenChannel: { slug: string; speakerCode: string; id: number };
 
 beforeAll(async () => {
   ({ api, db, cleanup } = await createTestApi());
@@ -33,8 +34,15 @@ beforeAll(async () => {
   otherChannelCode = spanish.speakerCode;
   disabledChannel = { pin: event.pin, slug: 'german', speakerCode: off.speakerCode };
 
-  const hidden = createEvent(db, { name: 'Next Month' });
-  disabledEvent = { pin: hidden.pin };
+  const nextMonth = createEvent(db, { name: 'Next Month' });
+  disabledEvent = { pin: nextMonth.pin };
+
+  hiddenChannel = createChannel(db, event.id, {
+    slug: 'original',
+    name: 'Original',
+    enabled: true,
+    hidden: true,
+  });
 });
 
 afterAll(() => {
@@ -114,6 +122,40 @@ describe('404 parity', () => {
     const bodies = await Promise.all([missing.text(), disabled.text(), channelOff.text()]);
     expect(bodies[0]).toBe(bodies[1]);
     expect(bodies[1]).toBe(bodies[2]);
+  });
+});
+
+describe('a hidden channel', () => {
+  it('is missing from the event and answers byte for byte like an unknown slug', async () => {
+    const stopMedia = await startFakeMedia();
+    try {
+      await goLive({
+        eventId: live.eventId,
+        socketId: 'socket-h',
+        channelId: hiddenChannel.id,
+        slug: hiddenChannel.slug,
+      });
+      const event = await api.request(`/events/${live.pin}`);
+      expect(await event.text()).not.toContain('riginal');
+
+      const unknown = await api.request(`/events/${live.pin}/klingon`);
+      const answer = { status: unknown.status, body: await unknown.text() };
+      for (const query of ['', '?speaker_code=', '?speaker_code=nope']) {
+        const res = await api.request(`/events/${live.pin}/original${query}`);
+        expect({ status: res.status, body: await res.text() }).toEqual(answer);
+      }
+    } finally {
+      await stopMedia();
+    }
+  });
+
+  it('opens for its own speaker code', async () => {
+    const res = await api.request(
+      `/events/${live.pin}/original?speaker_code=${hiddenChannel.speakerCode}`,
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ channel: { slug: 'original' }, role: 'speaker' });
   });
 });
 

@@ -57,7 +57,8 @@ version, the media configuration, both trusted-proxy misconfigurations, the thre
 warnings (a transport that never connected, a producer receiving no RTP, a consumer
 sending none), worker death and replacement, room-creation failure, socket handler
 timeouts, unhandled errors, and a per-channel timeline of going on air and off air with
-the listener count at each boundary and the peak between them. The timeline's cost is
+the listener count at each boundary and the peak between them, and the opening and closing of
+each AI text stream. The timeline's cost is
 flat per event — there is no record per listener at this level — so a healthy
 hundred-listener event and a healthy five-listener one produce comparable volume. The silent-failure
 warnings are per connection, so a deployment carrying no audio at all is loud in
@@ -110,6 +111,30 @@ is acceptable for a particular congregation is their judgment, not ours.
    Both are silent failures otherwise: a listed proxy that appends no forwarded header
    puts every visitor in one throttle bucket, and a forwarded header from an unlisted
    address is discarded.
+
+## "There is no text in the AI text panel"
+
+Text and audio fail separately, so this says nothing about the audio. Ask what the panel says
+first: it names the cause in every state, and the operator guide lists what to do about each.
+
+The log settles the rest at the default level. Every stream writes `AI text stream opened` and
+`AI text stream closed`, with the event, the source channel, the language and a stream number, and
+the closing line carries how long it was open and a `reason`:
+
+- **No opened line at all.** Nobody wanted the text: the source was off air, disabled or muted, no
+  interpreter was on air with the panel on, or no key is saved.
+- **`source paused` or `source ended`.** The source channel muted, dropped or ended its broadcast.
+- **`not needed`.** The last interpreter switched the panel off or went off air, or the admin changed
+  the setup.
+- **`key_rejected` or `no_credit`.** The admin has to act. It is tried again every minute.
+- **`temporary`, repeating.** The server cannot reach the provider: a firewall, DNS or an outage
+  there. It is tried again after 1, 2, 4, 8 and 16 seconds, then every 30.
+- **`refused`.** The provider will not take the request, usually because it dropped the chosen
+  language. The warning before it, `the provider ended a stream`, carries the error code and type.
+- **Opened, never closed, and the panel stays on `Starting…`.** The provider is connected and hears
+  no speech. Check the source channel's microphone as for any silent channel.
+
+The words themselves are never logged, so a wrong translation cannot be diagnosed from a log.
 
 ## Capacity, and why the number is soft
 

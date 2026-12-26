@@ -25,6 +25,7 @@ import { env } from '../env';
  * one subsystem's lines across two names nobody thinks to correlate.
  */
 export type Subsystem =
+  | 'ai-text'
   | 'boot'
   | 'channel'
   | 'error'
@@ -72,6 +73,11 @@ const REDACTED_KEYS = [
   'currentPassword',
   'newPassword',
   'passwordHash',
+  'apiKey',
+  'api_key',
+  'aiTextContext',
+  'ai_text_context',
+  'context',
 ];
 
 const REDACTED_PATHS = REDACTED_KEYS.flatMap((key) => [key, `*.${key}`]);

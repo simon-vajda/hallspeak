@@ -1,5 +1,8 @@
+import { join } from 'node:path';
 import { serve } from '@hono/node-server';
 import { app } from './app';
+import { startAiText, stopAiText } from './core/ai-text';
+import { startAiSettings } from './core/ai-text/settings';
 import { credentialsPath, isConfigured, startAuth, sweepExpired } from './core/auth';
 import { getChannelById } from './core/channels.service';
 import { startMedia, stopMedia } from './core/media';
@@ -33,6 +36,7 @@ log.info(
     ? 'Admin account loaded'
     : 'No admin account yet — the setup wizard is open to whoever reaches it first',
 );
+startAiSettings(join(env.DATA_DIR, 'ai.json'));
 // Reaching the server directly over plain HTTP gives a working listener page, a studio
 // that cannot open a microphone, and a sign-in that fails silently because the Secure
 // cookie is discarded — with no error anywhere.
@@ -62,6 +66,8 @@ await startMedia({
   graceMs: env.MEDIA_ROOM_IDLE_GRACE_MS,
   probeReflexiveAddress: true,
 });
+
+startAiText(db);
 
 const server = serve({ fetch: app.fetch, hostname: env.HOST, port: env.PORT }, (info) => {
   log.info(
@@ -102,6 +108,9 @@ function shutdown(signal: NodeJS.Signals): void {
     process.exit(1);
   }, SHUTDOWN_TIMEOUT_MS);
   force.unref();
+
+  // Before the media its streams read from: a stream left open is charged for.
+  stopAiText();
 
   // Rooms and workers first: the worker subprocesses outlive this process if nothing
   // closes them, and there is no later point on this path that could.

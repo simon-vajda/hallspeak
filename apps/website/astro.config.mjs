@@ -44,6 +44,7 @@ export default defineConfig({
           items: [
             'getting-started/installation',
             'getting-started/hosting',
+            'getting-started/ai-text',
             'getting-started/upgrading-and-troubleshooting',
           ],
         },

@@ -20,6 +20,7 @@ type _Names = Expect<
     | 'handover:cancel'
     | 'handover:confirm'
     | 'handover:take-over'
+    | 'ai-text:panel'
     | 'media:capabilities'
     | 'media:create-transport'
     | 'media:connect-transport'

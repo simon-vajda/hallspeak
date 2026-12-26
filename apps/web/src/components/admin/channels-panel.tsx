@@ -41,7 +41,7 @@ export function ChannelsPanel({ event }: { event: AdminEventDetail }) {
         </ul>
       )}
 
-      <ChannelFormDialog eventId={event.id} open={adding} onOpenChange={setAdding} />
+      <ChannelFormDialog event={event} open={adding} onOpenChange={setAdding} />
     </section>
   );
 }

@@ -21,6 +21,19 @@ Whether an Event or a Channel is open to guests. Both default to closed and are 
 
 Enabled carries no direction in time — the same closed state means "not yet" before an Event and "over" afterwards. This is why there is no separate lifecycle or status concept: a project looking for one should use Enabled.
 
+### Hidden
+A Channel that is open to its Speaker but that guests are never told about. To a guest it is the same as a Channel that does not exist.
+
+Hidden is independent of **Enabled**: an Enabled, Hidden Channel can be Live, while a disabled one is closed to its Speaker too. Its usual purpose is to carry the original speech as a **Source channel**.
+
+### Source channel
+The Channel whose audio another Channel's **AI text** is made from. It is a role rather than a kind: any Channel can be the source for others in its **Event**, including one that is itself an interpretation, and it may be **Hidden** or public.
+
+### AI text
+The original words of a **Source channel** and their machine translation, shown in the speaker studio of a Channel set up for it. It is an aid for the interpreter and never reaches a guest.
+
+It is produced only while the Source channel is **Live** and not **Muted** and at least one studio is showing it, because the provider charges for time rather than for words. A short interruption of the source does not end it: production goes on for up to ten seconds in case the source comes back. Nothing keeps it: the text exists only on the studio page that received it.
+
 ### Live
 Whether audio is actually being broadcast on a Channel. A Channel is Live for exactly as long as a Producer exists on it — from the deliberate "go live" act until that production ends. Muting does not end it: a muted Speaker is present and still holds the Channel.
 

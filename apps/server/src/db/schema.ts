@@ -1,4 +1,10 @@
-import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import {
+  type AnySQLiteColumn,
+  integer,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
 
 // `pin` and `speaker_code` are regenerable, so neither is a primary key: the row must
 // survive its own code changing. Admin routes key on `id`; public routes never do.
@@ -7,6 +13,7 @@ export const events = sqliteTable('events', {
   pin: text('pin').notNull().unique(),
   name: text('name').notNull(),
   description: text('description'),
+  aiTextContext: text('ai_text_context'),
   // Disabled by default. `enabled` doubles as both "not yet" and "over", so there is no
   // lifecycle column.
   enabled: integer('enabled', { mode: 'boolean' }).notNull().default(false),
@@ -27,6 +34,11 @@ export const channels = sqliteTable(
     name: text('name').notNull(),
     speakerCode: text('speaker_code').notNull().unique(),
     enabled: integer('enabled', { mode: 'boolean' }).notNull().default(false),
+    hidden: integer('hidden', { mode: 'boolean' }).notNull().default(false),
+    // AI text is on only when both are set. No delete action: drizzle-kit omits one from an
+    // added SQLite column, so `deleteChannel` clears the channels that used the source.
+    aiTextSourceId: integer('ai_text_source_id').references((): AnySQLiteColumn => channels.id),
+    aiTextLanguage: text('ai_text_language'),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
   },

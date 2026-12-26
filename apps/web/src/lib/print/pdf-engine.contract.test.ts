@@ -38,7 +38,7 @@ const ADDRESS = 'listen.example.org';
 const TEXTS = originalTexts({
   name: 'Sunday Service',
   description: 'Everyone is welcome to stay for coffee afterwards.',
-  channels: ['English', 'Українська'].map((name) => ({ name, enabled: true })),
+  channels: ['English', 'Українська'].map((name) => ({ name, enabled: true, hidden: false })),
 });
 
 async function print(template: PrintTemplate, texts: PrintTexts) {

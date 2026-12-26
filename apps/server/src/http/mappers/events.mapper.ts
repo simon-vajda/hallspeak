@@ -6,6 +6,7 @@ export function toAdminEvent(row: EventRow) {
     pin: row.pin,
     name: row.name,
     description: row.description,
+    aiTextContext: row.aiTextContext,
     enabled: row.enabled,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,

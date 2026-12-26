@@ -10,11 +10,13 @@ import {
   wordingChannel,
 } from './texts';
 
-function event(...channels: [name: string, enabled?: boolean][]): PrintableEvent {
+type Channel = [name: string, enabled?: boolean, hidden?: boolean];
+
+function event(...channels: Channel[]): PrintableEvent {
   return {
     name: 'Sunday Service',
     description: null,
-    channels: channels.map(([name, enabled = true]) => ({ name, enabled })),
+    channels: channels.map(([name, enabled = true, hidden = false]) => ({ name, enabled, hidden })),
   };
 }
 
@@ -45,6 +47,14 @@ describe('wording', () => {
       'English',
       'Español',
     ]);
+  });
+
+  it('prints nothing about a hidden channel', () => {
+    const texts = originalTexts(event(['Original', true, true], ['English']));
+
+    expect(texts.languages).toEqual(['English']);
+    expect(flat(texts.headline)).toBe('Listen in English');
+    expect(JSON.stringify(texts)).not.toContain('Original');
   });
 
   it('keeps the general wording when a language is left out of one printout', () => {

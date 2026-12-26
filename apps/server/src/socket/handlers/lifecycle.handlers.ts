@@ -1,9 +1,14 @@
 import type {
+  AiTextStatus,
+  AiTextUpdate,
+  ChannelStatus,
   HandoverState,
   ListenerHistoryPoint,
   ReportCategory,
+  StudioSettings,
 } from '@hallspeak/contract/socket';
 import type { SocketAuth } from '../../core/access';
+import { setAiTextPanel } from '../../core/ai-text';
 import { getChannelById } from '../../core/channels.service';
 import { handover } from '../../core/handover';
 import { listenerHistory } from '../../core/listener-history';
@@ -14,6 +19,7 @@ import { reports } from '../../core/reports';
 import type { Db } from '../../db/client';
 import { logger } from '../../lib/log';
 import { channelRoom, eventRoom } from '../lib/rooms';
+import { broadcastStudioSettings } from './ai-text.handlers';
 import { broadcastHandoverState } from './handover.handlers';
 import { type ReportsSocket, sendInitialReports } from './reports.handlers';
 
@@ -21,20 +27,16 @@ const log = logger('socket');
 
 /** The subset of Server this module needs; a real Server satisfies it. */
 export interface LifecycleServer {
+  except(rooms: string[]): {
+    to(room: string): { emit(event: 'channel:status', payload: ChannelStatus): unknown };
+  };
   to(room: string): {
-    emit(
-      event: 'channel:status',
-      payload: {
-        slug: string;
-        online: boolean;
-        muted: boolean;
-        reason?: 'ended' | 'dropped';
-        producerId: string | null;
-        incomingProducerId: string | null;
-      },
-    ): unknown;
+    emit(event: 'channel:status', payload: ChannelStatus): unknown;
     emit(event: 'media:reset', payload: { reason: 'worker_died' }): unknown;
     emit(event: 'handover:state', payload: HandoverState): unknown;
+    emit(event: 'studio:settings', payload: StudioSettings): unknown;
+    emit(event: 'ai-text:status', payload: AiTextStatus): unknown;
+    emit(event: 'ai-text:text', payload: AiTextUpdate): unknown;
     emit(event: 'channel:listeners', payload: { slug: string; count: number }): unknown;
     emit(
       event: 'channel:reports',
@@ -93,6 +95,31 @@ export function releaseSocket(socket: { id: string }, auth: SocketAuth): void {
   }
   // Reports stay in the window; cooldown and the right to resolve them go with the socket.
   reports.releaseSocket(socket.id);
+  if (auth.speakerChannelId !== null) {
+    const { eventId, speakerChannelId: channelId } = auth;
+    setAiTextPanel({ eventId, channelId, socketId: socket.id }, false);
+  }
+}
+
+/**
+ * A hidden channel's status reaches its own studios and nobody else, so neither room will
+ * do: guests are in the event room, and one who joined before it was hidden is still in the
+ * channel's. A row that cannot be read is treated as hidden.
+ */
+function emitStatus(
+  io: LifecycleServer,
+  db: Db,
+  channelId: number,
+  room: string,
+  payload: ChannelStatus,
+): void {
+  if (getChannelById(db, channelId)?.hidden === false) {
+    io.to(room).emit('channel:status', payload);
+    return;
+  }
+  for (const studio of presence.studios(channelId)) {
+    io.to(studio.socketId).emit('channel:status', payload);
+  }
 }
 
 /**
@@ -108,14 +135,14 @@ export function releaseSocket(socket: { id: string }, auth: SocketAuth): void {
 export function applyNotification(io: LifecycleServer, db: Db, notification: Notification): void {
   switch (notification.type) {
     case 'producer-opened':
-      io.to(eventRoom(notification.eventId)).emit('channel:status', {
+      emitStatus(io, db, notification.channelId, eventRoom(notification.eventId), {
         slug: notification.slug,
         ...media.channelStatus(notification.eventId, notification.channelId),
       });
       return;
 
     case 'producer-closed':
-      io.to(eventRoom(notification.eventId)).emit('channel:status', {
+      emitStatus(io, db, notification.channelId, eventRoom(notification.eventId), {
         slug: notification.slug,
         ...media.channelStatus(notification.eventId, notification.channelId),
         reason: notification.reason,
@@ -124,11 +151,31 @@ export function applyNotification(io: LifecycleServer, db: Db, notification: Not
 
     case 'producer-paused':
     case 'producer-resumed':
-      io.to(channelRoom(notification.channelId)).emit('channel:status', {
+      emitStatus(io, db, notification.channelId, channelRoom(notification.channelId), {
         slug: notification.slug,
         ...media.channelStatus(notification.eventId, notification.channelId),
       });
       return;
+
+    /**
+     * Guests are told a hidden channel ended, which is all they may know. They stay in its
+     * room: a page left open does not join again when the channel is shown.
+     */
+    case 'visibility-changed': {
+      const { eventId, channelId, slug, hidden } = notification;
+      const status = media.channelStatus(eventId, channelId);
+      if (!status.online) {
+        return;
+      }
+      if (!hidden) {
+        io.to(eventRoom(eventId)).emit('channel:status', { slug, ...status });
+        return;
+      }
+      io.except(presence.studios(channelId).map((studio) => studio.socketId))
+        .to(eventRoom(eventId))
+        .emit('channel:status', { slug, ...media.OFFLINE, reason: 'ended' });
+      return;
+    }
 
     /**
      * Addressed to the claim holder, never to `channelRoom(channelId)`: every listening
@@ -180,6 +227,22 @@ export function applyNotification(io: LifecycleServer, db: Db, notification: Not
     case 'handover-changed':
     case 'handover-granted':
       broadcastHandoverState(db, io, notification.channelId);
+      return;
+
+    case 'channels-changed':
+      broadcastStudioSettings(db, io, notification.eventId);
+      return;
+
+    /** Addressed to one studio, never to a room: guests are in the channel's room too. */
+    case 'ai-text-status':
+      io.to(notification.socketId).emit('ai-text:status', notification.status);
+      return;
+
+    case 'ai-text-update':
+      io.to(notification.socketId).emit('ai-text:text', notification.update);
+      return;
+
+    case 'ai-text-key-changed':
       return;
 
     case 'peer-evicted': {

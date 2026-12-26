@@ -196,3 +196,47 @@ describe('POST /admin/events/{id}/channels', () => {
     ).toBe(404);
   });
 });
+
+describe('event context', () => {
+  it('is stored up to 5,000 characters, and empty text as null', async () => {
+    const created = (await (
+      await post('/admin/events', { name: 'Context', aiTextContext: 'x'.repeat(5000) })
+    ).json()) as { id: number; aiTextContext: string | null };
+    expect(created.aiTextContext).toHaveLength(5000);
+
+    const path = `/admin/events/${created.id}`;
+    expect((await patch(path, { aiTextContext: 'x'.repeat(5001) })).status).toBe(400);
+    expect(await (await patch(path, { aiTextContext: ' \n' })).json()).toMatchObject({
+      aiTextContext: null,
+    });
+  });
+
+  it('is never public, and neither is anything about hidden channels or AI text', async () => {
+    const event = (await (
+      await post('/admin/events', { name: 'Public', enabled: true, aiTextContext: 'Simeon' })
+    ).json()) as { id: number; pin: string };
+    const channel = async (slug: string, extra: object = {}) =>
+      (await (
+        await post(`/admin/events/${event.id}/channels`, {
+          slug,
+          name: slug,
+          enabled: true,
+          ...extra,
+        })
+      ).json()) as { id: number };
+    const source = await channel('original');
+    await channel('english', { aiText: { sourceChannelId: source.id, targetLanguage: 'en' } });
+
+    const publicEvent = (await (await request(`/events/${event.pin}`)).json()) as {
+      channels: object[];
+    };
+    const view = (await (await request(`/events/${event.pin}/english`)).json()) as {
+      channel: object;
+    };
+
+    expect(Object.keys(publicEvent).sort()).toEqual(['channels', 'description', 'name', 'pin']);
+    for (const publicChannel of [...publicEvent.channels, view.channel]) {
+      expect(Object.keys(publicChannel).sort()).toEqual(['name', 'online', 'slug']);
+    }
+  });
+});

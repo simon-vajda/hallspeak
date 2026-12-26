@@ -33,7 +33,7 @@ export type EventEdits = Partial<Pick<PrintTexts, EventTextField | 'languages'>>
 export type PrintableEvent = {
   name: string;
   description: string | null;
-  channels: { name: string; enabled: boolean }[];
+  channels: { name: string; enabled: boolean; hidden: boolean }[];
 };
 
 export const FIELD_LABELS: Record<PrintField, string> = {
@@ -88,13 +88,18 @@ export function isWordingField(field: PrintField): field is WordingField {
   return (WORDING_FIELDS as readonly string[]).includes(field);
 }
 
+/** Hidden channels are left out: paper on a wall is for guests, who must not learn of them. */
+function guestChannels(event: PrintableEvent) {
+  return event.channels.filter((channel) => channel.enabled && !channel.hidden);
+}
+
 /**
  * The channel the wording names, or null for the general set. It follows the event alone: the
  * languages edited for one printout must never swap the texts someone is working on.
  */
 export function wordingChannel(event: PrintableEvent): string | null {
-  const enabled = event.channels.filter((channel) => channel.enabled);
-  return enabled.length === 1 ? (enabled[0]?.name ?? null) : null;
+  const channels = guestChannels(event);
+  return channels.length === 1 ? (channels[0]?.name ?? null) : null;
 }
 
 function defaultWording(channel: string | null): Wording {
@@ -116,7 +121,7 @@ export function originalTexts(event: PrintableEvent): PrintTexts {
     ...defaultWording(wordingChannel(event)),
     eventName: event.name,
     description: event.description ?? '',
-    languages: event.channels.filter((channel) => channel.enabled).map((channel) => channel.name),
+    languages: guestChannels(event).map((channel) => channel.name),
   };
 }
 

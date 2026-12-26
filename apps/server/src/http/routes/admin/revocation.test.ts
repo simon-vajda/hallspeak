@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createChannel } from '../../../core/channels.service';
+import { createChannel, getChannelById } from '../../../core/channels.service';
 import { createEvent } from '../../../core/events.service';
 import { isOnline } from '../../../core/media';
 import { goLive, startFakeMedia } from '../../../core/media/testing';
@@ -42,7 +42,13 @@ beforeEach(async () => {
   spanish = createChannel(db, event.id, { slug: 'spanish', name: 'Spanish', enabled: true });
 
   published = [];
-  unsubscribe = notifications.subscribe((n) => published.push(n));
+  // Every write announces itself so that studios can reread their settings; what these
+  // tests are about is who loses access.
+  unsubscribe = notifications.subscribe((n) => {
+    if (n.type !== 'channels-changed') {
+      published.push(n);
+    }
+  });
 });
 
 afterEach(async () => {
@@ -168,6 +174,83 @@ describe('disabling and deleting a channel', () => {
     const res = await patch(`/admin/channels/${english.id}`, { enabled: false });
 
     expect(res.status).toBe(200);
+    expect(published).toEqual([]);
+  });
+});
+
+describe('hiding a channel', () => {
+  it('leaves the broadcaster on air and evicts nobody', async () => {
+    await broadcast(english.id, 'english', 'speaker-a');
+    published = [];
+
+    const res = await patch(`/admin/channels/${english.id}`, { hidden: true });
+
+    expect(res.status).toBe(200);
+    expect(isOnline(eventId, english.id)).toBe(true);
+    expect(published).toEqual([
+      { type: 'visibility-changed', eventId, channelId: english.id, slug: 'english', hidden: true },
+    ]);
+  });
+
+  it('publishes nothing for a write that does not change it', async () => {
+    await patch(`/admin/channels/${english.id}`, { hidden: false, name: 'English 2' });
+
+    expect(published).toEqual([]);
+  });
+});
+
+describe('disabling a hidden channel', () => {
+  it('ends the audio before the same write shows the channel again', async () => {
+    await patch(`/admin/channels/${english.id}`, { hidden: true });
+    await broadcast(english.id, 'english', 'speaker-a');
+    const hiddenWhenClosed: Array<boolean | undefined> = [];
+    const stop = notifications.subscribe((n) => {
+      if (n.type === 'producer-closed') {
+        hiddenWhenClosed.push(getChannelById(db, n.channelId)?.hidden);
+      }
+    });
+
+    const res = await patch(`/admin/channels/${english.id}`, { hidden: false, enabled: false });
+    stop();
+
+    expect(await res.json()).toMatchObject({ hidden: false, enabled: false });
+    expect(hiddenWhenClosed).toEqual([true]);
+    expect(isOnline(eventId, english.id)).toBe(false);
+    expect(evictedSockets()).toEqual(['speaker-a']);
+  });
+});
+
+/**
+ * Whoever turns a published fact into a message reads from the row whether guests may know
+ * the channel, so the row has to be there for the last one.
+ */
+describe('deleting a broadcast', () => {
+  const rowsWhenClosed = () => {
+    const seen: boolean[] = [];
+    const stop = notifications.subscribe((n) => {
+      if (n.type === 'producer-closed') {
+        seen.push(getChannelById(db, n.channelId) !== undefined);
+      }
+    });
+    return { seen, stop };
+  };
+
+  it('ends the audio while the row still exists, for a channel and for an event', async () => {
+    const { seen, stop } = rowsWhenClosed();
+    await broadcast(english.id, 'english', 'speaker-a');
+    await broadcast(spanish.id, 'spanish', 'speaker-b');
+
+    await request(`/admin/channels/${english.id}`, { method: 'DELETE' });
+    await request(`/admin/events/${eventId}`, { method: 'DELETE' });
+    stop();
+
+    expect(seen).toEqual([true, true]);
+    expect(getChannelById(db, spanish.id)).toBeUndefined();
+  });
+
+  it('revokes nothing for an id that does not exist', async () => {
+    expect((await request('/admin/channels/999999', { method: 'DELETE' })).status).toBe(404);
+    expect((await request('/admin/events/999999', { method: 'DELETE' })).status).toBe(404);
     expect(published).toEqual([]);
   });
 });

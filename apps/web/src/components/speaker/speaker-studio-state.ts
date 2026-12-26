@@ -4,7 +4,7 @@
  */
 
 import type { AnchoredHandover } from '@hallspeak/client-core/socket';
-import { SocketError } from '@hallspeak/contract/socket';
+import { SocketError, type StudioSettings } from '@hallspeak/contract/socket';
 
 /**
  * `live` is derived from a producer existing, never set optimistically on the click: the
@@ -53,6 +53,16 @@ export function broadcastState(input: BroadcastInput): BroadcastState {
 /** Only this state has audio reaching anyone; every claim in the copy hangs off it. */
 export function isBroadcasting(state: BroadcastState): boolean {
   return state === 'live';
+}
+
+/** What a studio may show about guests: a hidden channel has none, and unheard is not hidden. */
+export type GuestAccess = 'open' | 'hidden' | 'unknown';
+
+export function guestAccess(settings: StudioSettings | null): GuestAccess {
+  if (settings === null) {
+    return 'unknown';
+  }
+  return settings.hidden ? 'hidden' : 'open';
 }
 
 export interface StudioBadge {

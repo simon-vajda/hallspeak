@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
-import { ChevronDown, KeyRound, LogOut } from 'lucide-react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { ChevronDown, KeyRound, LogOut, Settings2 } from 'lucide-react';
 import { useState } from 'react';
 import { $api } from '@/api/client';
 import { ChangePasswordDialog } from '@/components/admin/change-password-dialog';
@@ -40,6 +40,10 @@ export function AccountMenu() {
           <ChevronDown className="size-4 shrink-0" aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto min-w-48">
+          <DropdownMenuItem render={<Link to="/admin/ai-settings" />}>
+            <Settings2 />
+            AI settings
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setChangingPassword(true)}>
             <KeyRound />
             Change password

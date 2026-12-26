@@ -1,4 +1,10 @@
 import { createRoute, z } from '@hono/zod-openapi';
+import {
+  AiSettings,
+  AiTextKeyCheck,
+  AiTextLanguages,
+  SaveAiTextKeyBody,
+} from '../schemas/ai-settings';
 import { ChangePasswordBody } from '../schemas/auth';
 import {
   AdminChannel,
@@ -117,7 +123,7 @@ export const adminPatchChannel = createRoute({
   method: 'patch',
   path: '/admin/channels/{id}',
   tags: TAGS,
-  summary: 'Edit a channel name or its enabled flag — never its slug',
+  summary: 'Edit a channel — never its slug',
   request: { params: IdParam, body: body(UpdateChannelBody) },
   responses: guarded({
     200: json(AdminChannel, 'OK'),
@@ -166,5 +172,50 @@ export const adminChangePassword = createRoute({
         }),
       }),
     },
+  }),
+});
+
+export const adminGetAiSettings = createRoute({
+  method: 'get',
+  path: '/admin/ai-settings',
+  tags: TAGS,
+  summary: 'The AI provider and whether a key is saved — never the key',
+  responses: guarded({ 200: json(AiSettings, 'OK') }),
+});
+
+export const adminSaveAiTextKey = createRoute({
+  method: 'put',
+  path: '/admin/ai-settings/ai-text',
+  tags: TAGS,
+  summary: 'Choose the AI text provider and save its key',
+  request: { body: body(SaveAiTextKeyBody) },
+  responses: guarded({ 200: json(AiSettings, 'Saved'), 400: problem('Invalid body') }),
+});
+
+export const adminRemoveAiTextKey = createRoute({
+  method: 'delete',
+  path: '/admin/ai-settings/ai-text',
+  tags: TAGS,
+  summary: 'Remove the AI text key',
+  responses: guarded({ 200: json(AiSettings, 'Removed') }),
+});
+
+export const adminCheckAiTextKey = createRoute({
+  method: 'post',
+  path: '/admin/ai-settings/ai-text/check',
+  tags: TAGS,
+  summary: 'Ask the provider whether it accepts the saved key',
+  responses: guarded({ 200: json(AiTextKeyCheck, 'OK'), 409: problem('No key is saved') }),
+});
+
+export const adminListAiTextLanguages = createRoute({
+  method: 'get',
+  path: '/admin/ai-settings/ai-text/languages',
+  tags: TAGS,
+  summary: 'The language codes the provider can translate into',
+  responses: guarded({
+    200: json(AiTextLanguages, 'OK'),
+    409: problem('No key is saved'),
+    502: problem('The provider did not answer or rejected the key'),
   }),
 });

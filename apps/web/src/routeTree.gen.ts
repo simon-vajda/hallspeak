@@ -16,6 +16,7 @@ import { Route as SetupRouteImport } from './routes/setup'
 import { Route as AdminShellRouteImport } from './routes/admin/_shell'
 import { Route as EventsPinRouteRouteImport } from './routes/events/$pin/route'
 import { Route as AdminShellIndexRouteImport } from './routes/admin/_shell/index'
+import { Route as AdminShellAiSettingsRouteImport } from './routes/admin/_shell/ai-settings'
 import { Route as EventsPinIndexRouteImport } from './routes/events/$pin/index'
 import { Route as EventsPinSlugRouteImport } from './routes/events/$pin/$slug'
 import { Route as AdminShellEventsIndexRouteImport } from './routes/admin/_shell/events/index'
@@ -56,6 +57,11 @@ const AdminShellIndexRoute = AdminShellIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminShellRoute,
 } as any)
+const AdminShellAiSettingsRoute = AdminShellAiSettingsRouteImport.update({
+  id: '/ai-settings',
+  path: '/ai-settings',
+  getParentRoute: () => AdminShellRoute,
+} as any)
 const EventsPinIndexRoute = EventsPinIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -88,6 +94,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
   '/events/$pin': typeof EventsPinRouteRouteWithChildren
+  '/admin/ai-settings': typeof AdminShellAiSettingsRoute
   '/events/$pin/$slug': typeof EventsPinSlugRoute
   '/admin/': typeof AdminShellIndexRoute
   '/events/$pin/': typeof EventsPinIndexRoute
@@ -100,6 +107,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminShellIndexRoute
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
+  '/admin/ai-settings': typeof AdminShellAiSettingsRoute
   '/events/$pin/$slug': typeof EventsPinSlugRoute
   '/events/$pin': typeof EventsPinIndexRoute
   '/admin/events/$id': typeof AdminShellEventsIdRoute
@@ -114,6 +122,7 @@ export interface FileRoutesById {
   '/setup': typeof SetupRoute
   '/events/$pin': typeof EventsPinRouteRouteWithChildren
   '/admin/_shell': typeof AdminShellRouteWithChildren
+  '/admin/_shell/ai-settings': typeof AdminShellAiSettingsRoute
   '/events/$pin/$slug': typeof EventsPinSlugRoute
   '/admin/_shell/': typeof AdminShellIndexRoute
   '/events/$pin/': typeof EventsPinIndexRoute
@@ -129,6 +138,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/setup'
     | '/events/$pin'
+    | '/admin/ai-settings'
     | '/events/$pin/$slug'
     | '/admin/'
     | '/events/$pin/'
@@ -141,6 +151,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/login'
     | '/setup'
+    | '/admin/ai-settings'
     | '/events/$pin/$slug'
     | '/events/$pin'
     | '/admin/events/$id'
@@ -154,6 +165,7 @@ export interface FileRouteTypes {
     | '/setup'
     | '/events/$pin'
     | '/admin/_shell'
+    | '/admin/_shell/ai-settings'
     | '/events/$pin/$slug'
     | '/admin/_shell/'
     | '/events/$pin/'
@@ -221,6 +233,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminShellIndexRouteImport
       parentRoute: typeof AdminShellRoute
     }
+    '/admin/_shell/ai-settings': {
+      id: '/admin/_shell/ai-settings'
+      path: '/ai-settings'
+      fullPath: '/admin/ai-settings'
+      preLoaderRoute: typeof AdminShellAiSettingsRouteImport
+      parentRoute: typeof AdminShellRoute
+    }
     '/events/$pin/': {
       id: '/events/$pin/'
       path: '/'
@@ -260,12 +279,14 @@ declare module '@tanstack/react-router' {
 }
 
 interface AdminShellRouteChildren {
+  AdminShellAiSettingsRoute: typeof AdminShellAiSettingsRoute
   AdminShellIndexRoute: typeof AdminShellIndexRoute
   AdminShellEventsIdRoute: typeof AdminShellEventsIdRoute
   AdminShellEventsIndexRoute: typeof AdminShellEventsIndexRoute
 }
 
 const AdminShellRouteChildren: AdminShellRouteChildren = {
+  AdminShellAiSettingsRoute: AdminShellAiSettingsRoute,
   AdminShellIndexRoute: AdminShellIndexRoute,
   AdminShellEventsIdRoute: AdminShellEventsIdRoute,
   AdminShellEventsIndexRoute: AdminShellEventsIndexRoute,

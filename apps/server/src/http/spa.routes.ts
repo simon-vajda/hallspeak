@@ -9,7 +9,7 @@ import { PIN_PATTERN, SLUG_PATTERN } from '@hallspeak/contract/patterns';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { type Context, Hono } from 'hono';
 import { html } from 'hono/html';
-import { findEnabledChannelBySlug } from '../core/channels.service';
+import { findChannelForLink } from '../core/access';
 import { findEnabledEventByPin } from '../core/events.service';
 import { db } from '../db';
 import { env } from '../env';
@@ -108,7 +108,7 @@ function metadataForPath(path: string, speakerCode: string | undefined): PageRes
       return LINK_NOT_FOUND;
     }
 
-    const channel = findEnabledChannelBySlug(db, event.id, slug);
+    const channel = findChannelForLink(db, event.id, slug, speakerCode);
     if (!channel) {
       return LINK_NOT_FOUND;
     }

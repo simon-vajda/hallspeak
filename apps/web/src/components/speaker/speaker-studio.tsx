@@ -1,4 +1,5 @@
 import type {
+  AiTextState,
   AnchoredListenerPoint,
   AnchoredResolution,
   AnchoredRow,
@@ -7,10 +8,12 @@ import { type ChannelStatusEntry, rollbackMutedAfterFailure } from '@hallspeak/c
 import { isLinkUp, resolveLinkState } from '@hallspeak/client-core/media';
 import type { AnchoredHandover, SocketClient, SocketStatus } from '@hallspeak/client-core/socket';
 import type { components } from '@hallspeak/contract/openapi';
+import type { AiTextStatus, StudioSettings } from '@hallspeak/contract/socket';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SpeakerDisplaced } from '@/components/speaker/speaker-displaced';
 import { SpeakerOnAir } from '@/components/speaker/speaker-on-air';
 import { SpeakerPreflight } from '@/components/speaker/speaker-preflight';
+import { readAiTextPanelOn, writeAiTextPanelOn } from '@/lib/ai-text-preference';
 import { levelStatus, meterLevel, rms } from '@/lib/audio/level';
 import { useAudioPreferences } from '@/lib/audio/use-audio-preferences';
 import { useMicCapture } from '@/lib/audio/use-mic-capture';
@@ -20,6 +23,7 @@ import { useMedia } from '@/lib/media/use-media';
 import {
   type BroadcastEnd,
   broadcastState,
+  guestAccess,
   hasLostClaim,
   isClaimMoved,
   isHandingOver,
@@ -57,6 +61,10 @@ export function SpeakerStudio({
   onCancelHandover,
   onConfirmHandover,
   onTakeOver,
+  settings,
+  aiTextStatus,
+  aiText,
+  onShowAiTextPanel,
 }: {
   eventName: string;
   pin: string;
@@ -83,6 +91,11 @@ export function SpeakerStudio({
   onCancelHandover: () => Promise<void>;
   onConfirmHandover: () => Promise<void>;
   onTakeOver: () => Promise<void>;
+  /** Null until the server has sent them. */
+  settings: StudioSettings | null;
+  aiTextStatus: AiTextStatus | null;
+  aiText: AiTextState;
+  onShowAiTextPanel: (on: boolean) => Promise<void>;
 }) {
   const [goLivePressed, setGoLivePressed] = useState(false);
   // Used before the first server snapshot and while recovering from a rejected control.
@@ -413,6 +426,20 @@ export function SpeakerStudio({
       .finally(() => setHandoverBusy(false));
   };
 
+  const [aiTextOn, setAiTextOn] = useState(readAiTextPanelOn);
+
+  // The server forgets the choice with the socket, so every connection is told again.
+  useEffect(() => {
+    if (!goLivePressed || status !== 'connected') {
+      return;
+    }
+    onShowAiTextPanel(aiTextOn).catch((cause) => {
+      logError('ai-text: could not switch the panel', cause);
+    });
+  }, [goLivePressed, status, aiTextOn, onShowAiTextPanel]);
+
+  const guests = guestAccess(settings);
+
   if (state === 'displaced') {
     return <SpeakerDisplaced channelName={channel.name} />;
   }
@@ -428,6 +455,21 @@ export function SpeakerStudio({
         // the broadcast rather than starting a second one. The local press covers only the
         // gap before the first snapshot.
         startedAt={handover?.onAirStartedAt ?? startedAt}
+        guests={guests}
+        aiTextPanel={
+          settings?.aiText
+            ? {
+                setup: settings.aiText,
+                on: aiTextOn,
+                onSwitch: (on) => {
+                  setAiTextOn(on);
+                  writeAiTextPanelOn(on);
+                },
+                status: aiTextStatus,
+                text: aiText,
+              }
+            : null
+        }
         listeners={listeners}
         listenerHistory={listenerHistory}
         reports={reports}
@@ -490,6 +532,7 @@ export function SpeakerStudio({
       pin={pin}
       channel={channel}
       speakerCode={speakerCode}
+      guests={guests}
       mic={mic}
       preferences={preferences}
       onPreferencesChange={setPreferences}

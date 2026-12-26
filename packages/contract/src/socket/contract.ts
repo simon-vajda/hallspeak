@@ -1,4 +1,8 @@
 import {
+  AiTextPanelPayload,
+  AiTextPanelResponse,
+  AiTextStatus,
+  AiTextUpdate,
   ChannelJoinPayload,
   ChannelJoinResponse,
   ChannelLeavePayload,
@@ -34,6 +38,7 @@ import {
   MediaRestartIceResponse,
   PingPayload,
   PingResponse,
+  StudioSettings,
 } from '../schemas/socket';
 import { event } from './define';
 
@@ -83,6 +88,12 @@ export const clientToServer = {
     payload: HandoverActionPayload,
     response: HandoverActionResponse,
   }),
+
+  /**
+   * Which on-air studio wants text decides whether the provider is paid, so the choice is
+   * the server's to know. It belongs to the socket and is sent again on every connect.
+   */
+  'ai-text:panel': event({ payload: AiTextPanelPayload, response: AiTextPanelResponse }),
 
   /** Where every negotiation starts, and restarts from after a reset. */
   'media:capabilities': event({
@@ -172,6 +183,13 @@ export const serverToClient = {
    * every claim or handover change, so a studio never has to infer state from silence.
    */
   'handover:state': event({ payload: HandoverState }),
+
+  /** To each studio on the channel, on connect and whenever an admin changes something in it. */
+  'studio:settings': event({ payload: StudioSettings }),
+
+  /** To the claim holder with its panel on, like the text itself, and never to a room. */
+  'ai-text:status': event({ payload: AiTextStatus }),
+  'ai-text:text': event({ payload: AiTextUpdate }),
 
   /** Discard every held media identifier and renegotiate; the socket itself survives. */
   'media:reset': event({ payload: MediaReset }),
