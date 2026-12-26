@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import {
   Select,
   SelectContent,
@@ -16,6 +16,7 @@ export interface SelectOption<Value> {
 
 /** The select of an admin form on a filled panel, in the shape of the fields around it. */
 export function OptionSelect<Value extends string | number>({
+  ref,
   id,
   options,
   value,
@@ -23,8 +24,9 @@ export function OptionSelect<Value extends string | number>({
   placeholder,
   disabled,
   invalid,
-  describedBy,
 }: {
+  /** Lets a form move focus here when the choice is missing. */
+  ref?: Ref<HTMLButtonElement>;
   id: string;
   options: SelectOption<Value>[];
   value: Value | null;
@@ -32,7 +34,6 @@ export function OptionSelect<Value extends string | number>({
   placeholder?: string;
   disabled?: boolean;
   invalid?: boolean;
-  describedBy?: string;
 }) {
   return (
     <Select
@@ -46,9 +47,9 @@ export function OptionSelect<Value extends string | number>({
       }}
     >
       <SelectTrigger
+        ref={ref}
         id={id}
         aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
         className="w-full min-w-0 rounded-full border-border bg-background px-4 data-[size=default]:h-touch dark:bg-background"
       >
         <SelectValue placeholder={placeholder} />

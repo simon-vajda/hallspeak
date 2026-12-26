@@ -38,6 +38,8 @@ export function EventForm({
   const [failed, setFailed] = useState(false);
   const nameId = useId();
   const descriptionId = useId();
+  const contextId = useId();
+  const contextNoteId = useId();
   const switchLabelId = useId();
   const switchDescriptionId = useId();
   const {
@@ -50,6 +52,7 @@ export function EventForm({
     defaultValues: {
       name: event?.name ?? '',
       description: event?.description ?? '',
+      aiTextContext: event?.aiTextContext ?? '',
       enabled: event?.enabled ?? false,
     },
     mode: 'onSubmit',
@@ -62,6 +65,7 @@ export function EventForm({
     const body = {
       name: values.name,
       description: values.description === '' ? null : values.description,
+      aiTextContext: values.aiTextContext === '' ? null : values.aiTextContext,
       enabled: values.enabled,
     };
 
@@ -113,6 +117,25 @@ export function EventForm({
             {...register('description')}
           />
           <FieldError errors={[errors.description]} />
+        </Field>
+
+        <Field className="gap-1.5">
+          <FieldLabel htmlFor={contextId} className={MICRO_LABEL}>
+            AI text context
+          </FieldLabel>
+          <Textarea
+            id={contextId}
+            rows={5}
+            aria-invalid={errors.aiTextContext ? true : undefined}
+            aria-describedby={contextNoteId}
+            className="max-h-50 min-h-29 py-3"
+            {...register('aiTextContext')}
+          />
+          <FieldDescription id={contextNoteId} className="text-meta leading-normal">
+            Sent to the AI text provider with the audio, to help with names and terms. A translation
+            already running keeps the text it started with.
+          </FieldDescription>
+          <FieldError errors={[errors.aiTextContext]} />
         </Field>
 
         <Field

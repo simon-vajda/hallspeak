@@ -1,26 +1,36 @@
 import type { components } from '@hallspeak/contract/openapi';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Captions, Radio } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { useController, useForm } from 'react-hook-form';
 import { $api } from '@/api/client';
+import { AiTextFields } from '@/components/admin/ai-text-fields';
+import { Callout } from '@/components/admin/callout';
+import { SwitchRow } from '@/components/admin/switch-row';
 import { DialogActions } from '@/components/confirm-dialog';
 import { MICRO_LABEL } from '@/components/micro-label';
 import { Button } from '@/components/ui/button';
 import { DialogClose, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-  FieldTitle,
-} from '@/components/ui/field';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
 import { invalidateAdminEvents } from '@/lib/admin-queries';
-import { type ChannelFormValues, channelFormSchema, slugify } from '@/lib/channel-form';
+import { aiSettingsQueryOptions } from '@/lib/ai-settings';
+import {
+  aiTextAvailability,
+  dependentNames,
+  hidingWarning,
+  sourceWarning,
+} from '@/lib/ai-text-setup';
+import {
+  type ChannelFormValues,
+  channelFormDefaults,
+  channelFormSchema,
+  channelSettings,
+  slugify,
+} from '@/lib/channel-form';
 
+type AdminEventDetail = components['schemas']['AdminEventDetail'];
 type AdminChannel = components['schemas']['AdminChannel'];
 type Problem = components['schemas']['Problem'];
 
@@ -30,13 +40,26 @@ function isSlugTaken(error: unknown): error is Problem {
   );
 }
 
+function enabledNote(creating: boolean, hidden: boolean): string {
+  if (hidden) {
+    return creating
+      ? 'Its broadcaster can go live as soon as it exists.'
+      : 'Its broadcaster can go live while this is on.';
+  }
+  return creating
+    ? 'Guests can pick it as soon as it exists.'
+    : 'Guests can pick it while this is on.';
+}
+
 export function ChannelForm({
-  eventId,
+  event,
   channel,
+  listeners,
   onSaved,
 }: {
-  eventId: number;
+  event: AdminEventDetail;
   channel?: AdminChannel;
+  listeners: number;
   onSaved: () => void;
 }) {
   const creating = !channel;
@@ -45,8 +68,6 @@ export function ChannelForm({
   const nameId = useId();
   const slugId = useId();
   const slugNoteId = useId();
-  const switchLabelId = useId();
-  const switchDescriptionId = useId();
   const slugEdited = useRef(false);
   const {
     register,
@@ -57,15 +78,25 @@ export function ChannelForm({
     formState: { errors, isSubmitting },
   } = useForm<ChannelFormValues>({
     resolver: zodResolver(channelFormSchema),
-    defaultValues: {
-      name: channel?.name ?? '',
-      slug: channel?.slug ?? '',
-      enabled: channel?.enabled ?? false,
-    },
+    defaultValues: channelFormDefaults(channel),
     mode: 'onSubmit',
   });
   const nameField = register('name');
   const slugField = register('slug');
+  const enabled = useController({ control, name: 'enabled' });
+  const hidden = useController({ control, name: 'hidden' });
+  const settings = useQuery(aiSettingsQueryOptions());
+  const others = event.channels.filter((candidate) => candidate.id !== channel?.id);
+  const availability = aiTextAvailability({
+    hidden: hidden.field.value,
+    hasKey: settings.data && settings.data.aiText.keySavedAt !== null,
+    otherChannels: others.length,
+  });
+  const disabling =
+    channel?.enabled && !enabled.field.value
+      ? sourceWarning(dependentNames(event.channels, channel.id), 'disable')
+      : null;
+  const hiding = channel && !channel.hidden && hidden.field.value ? hidingWarning(listeners) : null;
   const create = $api.useMutation('post', '/admin/events/{id}/channels');
   const update = $api.useMutation('patch', '/admin/channels/{id}');
 
@@ -75,15 +106,15 @@ export function ChannelForm({
       if (channel) {
         await update.mutateAsync({
           params: { path: { id: channel.id } },
-          body: { name: values.name, enabled: values.enabled },
+          body: channelSettings(values, availability),
         });
       } else {
         await create.mutateAsync({
-          params: { path: { id: eventId } },
-          body: { slug: values.slug, name: values.name, enabled: values.enabled },
+          params: { path: { id: event.id } },
+          body: { slug: values.slug, ...channelSettings(values, availability) },
         });
       }
-      await invalidateAdminEvents(queryClient, eventId);
+      await invalidateAdminEvents(queryClient, event.id);
       onSaved();
     } catch (error) {
       if (isSlugTaken(error)) {
@@ -114,10 +145,10 @@ export function ChannelForm({
             placeholder="Español"
             aria-invalid={errors.name ? true : undefined}
             {...nameField}
-            onChange={(event) => {
-              nameField.onChange(event);
+            onChange={(change) => {
+              nameField.onChange(change);
               if (creating && !slugEdited.current) {
-                setValue('slug', slugify(event.target.value));
+                setValue('slug', slugify(change.target.value));
               }
             }}
           />
@@ -138,9 +169,9 @@ export function ChannelForm({
               aria-describedby={slugNoteId}
               className="font-mono"
               {...slugField}
-              onChange={(event) => {
+              onChange={(change) => {
                 slugEdited.current = true;
-                slugField.onChange(event);
+                slugField.onChange(change);
               }}
             />
           ) : (
@@ -160,34 +191,38 @@ export function ChannelForm({
           <FieldError errors={[errors.slug]} />
         </Field>
 
-        <Field
-          orientation="horizontal"
-          className="rounded-lg border border-border bg-secondary px-4 py-3"
-        >
-          <FieldContent>
-            <FieldTitle id={switchLabelId} className="text-sm font-semibold">
-              {creating ? 'Enable straight away' : 'Enabled'}
-            </FieldTitle>
-            <FieldDescription id={switchDescriptionId} className="text-note">
-              {creating
-                ? 'Guests can pick it as soon as it exists'
-                : 'Guests can pick it while this is on'}
-            </FieldDescription>
-          </FieldContent>
-          <Controller
-            control={control}
-            name="enabled"
-            render={({ field }) => (
-              <Switch
-                size="lg"
-                checked={field.value}
-                onCheckedChange={field.onChange}
-                aria-labelledby={switchLabelId}
-                aria-describedby={switchDescriptionId}
-              />
+        <div className="rounded-lg border border-border bg-secondary">
+          <SwitchRow
+            title={creating ? 'Enable straight away' : 'Enabled'}
+            description={enabledNote(creating, hidden.field.value)}
+            checked={enabled.field.value}
+            onCheckedChange={enabled.field.onChange}
+          >
+            {disabling && (
+              <Callout tone="warn" icon={<Captions aria-hidden />} className="mt-3">
+                {disabling}
+              </Callout>
             )}
+          </SwitchRow>
+          <SwitchRow
+            title="Hidden"
+            description="For a channel that only carries the original speech for AI text. Guests don’t see it."
+            checked={hidden.field.value}
+            onCheckedChange={hidden.field.onChange}
+          >
+            {hiding && (
+              <Callout tone="destructive" icon={<Radio aria-hidden />} className="mt-3">
+                {hiding}
+              </Callout>
+            )}
+          </SwitchRow>
+          <AiTextFields
+            control={control}
+            availability={availability}
+            sources={others}
+            provider={settings.data?.aiText.provider ?? 'soniox'}
           />
-        </Field>
+        </div>
       </div>
 
       {failed && (

@@ -1,6 +1,7 @@
 import type { components } from '@hallspeak/contract/openapi';
 import { useNavigate } from '@tanstack/react-router';
 import { EventForm } from '@/components/admin/event-form';
+import { FORM_DIALOG } from '@/components/admin/form-dialog';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 
 type AdminEventDetail = components['schemas']['AdminEventDetail'];
@@ -19,7 +20,7 @@ export function EventFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} className="sm:max-w-105">
+      <DialogContent showCloseButton={false} className={FORM_DIALOG}>
         {/* A child so it unmounts with the portal: every open starts from current values. */}
         <EventForm
           mode={mode}

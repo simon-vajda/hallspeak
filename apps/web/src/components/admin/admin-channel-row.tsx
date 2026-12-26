@@ -1,7 +1,7 @@
 import type { components } from '@hallspeak/contract/openapi';
 import { Link } from '@tanstack/react-router';
-import { Pencil, RefreshCw, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { Captions, EyeOff, Pencil, RefreshCw, Trash2 } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
 import { ChannelEnabledSwitch } from '@/components/admin/channel-enabled-switch';
 import { ChannelFormDialog } from '@/components/admin/channel-form-dialog';
 import { DeleteChannelDialog } from '@/components/admin/delete-channel-dialog';
@@ -10,6 +10,7 @@ import { CopyButton } from '@/components/copy-button';
 import { LiveBadge } from '@/components/live-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { aiTextLabel, aiTextSourceLabel, dependentNames } from '@/lib/ai-text-setup';
 import { type ChannelBroadcast, STATUS_UNKNOWN } from '@/lib/format';
 
 type AdminEventDetail = components['schemas']['AdminEventDetail'];
@@ -27,6 +28,8 @@ export function AdminChannelRow({
   const [editing, setEditing] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const dependents = dependentNames(event.channels, channel.id);
+  const aiText = aiTextLabel(channel, event.channels);
   const listenerPath = `/events/${event.pin}/${channel.slug}`;
   const speakerUrl = `${window.location.origin}${listenerPath}?speaker_code=${encodeURIComponent(channel.speakerCode)}`;
 
@@ -37,19 +40,27 @@ export function AdminChannelRow({
           <h3 className="truncate text-subtitle">{channel.name}</h3>
           <BroadcastBadge broadcast={broadcast} />
         </div>
-        <Link
-          to="/events/$pin/$slug"
-          params={{ pin: event.pin, slug: channel.slug }}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`Open the listener page for ${channel.name} in a new tab`}
-          className="mt-1 block truncate font-mono text-muted-foreground text-xs hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
-        >
-          {listenerPath}
-        </Link>
-        {broadcast.state === 'on-air' && (
+        {channel.hidden ? (
+          <RowNote icon={<EyeOff />}>Hidden from guests</RowNote>
+        ) : (
+          <Link
+            to="/events/$pin/$slug"
+            params={{ pin: event.pin, slug: channel.slug }}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Open the listener page for ${channel.name} in a new tab`}
+            className="mt-1 block truncate font-mono text-muted-foreground text-xs hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+          >
+            {listenerPath}
+          </Link>
+        )}
+        {!channel.hidden && broadcast.state === 'on-air' && (
           <p className="mt-1 text-meta text-muted-foreground">{broadcast.listeners} listening</p>
         )}
+        {dependents.length > 0 && (
+          <RowNote icon={<Captions />}>{aiTextSourceLabel(dependents)}</RowNote>
+        )}
+        {aiText && <RowNote icon={<Captions />}>{aiText}</RowNote>}
       </div>
 
       <fieldset
@@ -89,12 +100,13 @@ export function AdminChannelRow({
         >
           <Trash2 />
         </Button>
-        <ChannelEnabledSwitch channel={channel} broadcast={broadcast} />
+        <ChannelEnabledSwitch channel={channel} broadcast={broadcast} dependents={dependents} />
       </fieldset>
 
       <ChannelFormDialog
-        eventId={event.id}
+        event={event}
         channel={channel}
+        listeners={broadcast.state === 'on-air' ? broadcast.listeners : undefined}
         open={editing}
         onOpenChange={setEditing}
       />
@@ -108,10 +120,20 @@ export function AdminChannelRow({
         channel={channel}
         broadcast={broadcast}
         remaining={event.channels.length - 1}
+        dependents={dependents}
         open={deleting}
         onOpenChange={setDeleting}
       />
     </li>
+  );
+}
+
+function RowNote({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <p className="mt-1 flex items-start gap-1.5 text-meta text-muted-foreground [&>svg]:mt-px [&>svg]:size-3.5 [&>svg]:shrink-0">
+      {icon}
+      <span className="min-w-0">{children}</span>
+    </p>
   );
 }
 
