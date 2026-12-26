@@ -2,6 +2,7 @@ import type { AiTextColumnState } from '@hallspeak/client-core/channel';
 import { ArrowDown } from 'lucide-react';
 import { useRef } from 'react';
 import { Button } from '@/components/ui/button';
+import { useArrivingWords } from '@/lib/arriving-words';
 import { useFollowScroll } from '@/lib/follow-scroll';
 import { cn } from '@/lib/utils';
 
@@ -23,6 +24,7 @@ export function AiTextColumn({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const { following, onScroll, toLatest } = useFollowScroll(box, text);
+  const { before, words } = useArrivingWords(text);
 
   return (
     <div className={cn('relative flex min-h-0 min-w-0 flex-col py-3.5 pr-1.5 pl-4', className)}>
@@ -44,8 +46,20 @@ export function AiTextColumn({
       >
         <div className="flex min-h-full flex-col justify-end pr-2.5">
           <p className="wrap-break-word whitespace-pre-line text-body-lg">
-            {text.settled}
-            <span className={cn(changing && 'text-muted-foreground')}>{text.tail}</span>
+            {before}
+            {words.map(({ index, text: word, final, delayMs }) => (
+              <span
+                key={index}
+                className={cn(
+                  'transition-colors duration-300 motion-reduce:transition-none',
+                  delayMs !== null && 'fill-mode-backwards motion-safe:animate-in fade-in-0',
+                  changing && !final && 'text-muted-foreground',
+                )}
+                style={delayMs ? { animationDelay: `${delayMs}ms` } : undefined}
+              >
+                {word}
+              </span>
+            ))}
           </p>
         </div>
       </div>
