@@ -17,6 +17,7 @@ import { readAiTextPanelOn, writeAiTextPanelOn } from '@/lib/ai-text-preference'
 import { levelStatus, meterLevel, rms } from '@/lib/audio/level';
 import { useAudioPreferences } from '@/lib/audio/use-audio-preferences';
 import { useMicCapture } from '@/lib/audio/use-mic-capture';
+import type { BroadcastFailure } from '@/lib/broadcast-failure-copy';
 import { logError } from '@/lib/log';
 import { isSuperseded } from '@/lib/media/superseded';
 import { useMedia } from '@/lib/media/use-media';
@@ -106,6 +107,7 @@ export function SpeakerStudio({
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [displaced, setDisplaced] = useState(false);
   const [lastEnd, setLastEnd] = useState<BroadcastEnd | null>(null);
+  const [failure, setFailure] = useState<BroadcastFailure | null>(null);
   const [settledProducerId, setSettledProducerId] = useState<string | null>(null);
   // This studio's own confirm or forced departure, covering the gap before the server
   // answers; the snapshot takes over as soon as one arrives.
@@ -322,19 +324,31 @@ export function SpeakerStudio({
     [setEffectiveMuted, stopProducing],
   );
 
-  /**
-   * An outage the client cannot recover inside the grace window is the channel going
-   * offline, not a longer wait: the studio returns to pre-flight rather than showing
-   * `Reconnecting…` over a broadcast nobody is receiving.
-   */
   const linkUp = isLinkUp(link);
+  const audioConnected = isAudioConnected(link);
+  const failureRef = useRef<BroadcastFailure>({ audioHadConnected: false, socketConnected: false });
   useEffect(() => {
-    if (!goLivePressed || linkUp || displaced) {
+    failureRef.current = {
+      audioHadConnected: goLivePressed && (failureRef.current.audioHadConnected || audioConnected),
+      socketConnected: status === 'connected',
+    };
+  }, [goLivePressed, audioConnected, status]);
+
+  /**
+   * A broadcast without connected audio for the whole grace window is off air, not a longer
+   * wait: the studio returns to pre-flight and says why. Timed on the audio rather than on
+   * `linkUp`, which a transport rebuild turns true for a moment every time.
+   */
+  useEffect(() => {
+    if (!goLivePressed || audioConnected || displaced) {
       return;
     }
-    const timer = setTimeout(() => endBroadcast({ reason: 'deliberate' }), LINK_DROP_GRACE_MS);
+    const timer = setTimeout(() => {
+      setFailure(failureRef.current);
+      endBroadcast({ reason: 'deliberate' });
+    }, LINK_DROP_GRACE_MS);
     return () => clearTimeout(timer);
-  }, [goLivePressed, linkUp, displaced, endBroadcast]);
+  }, [goLivePressed, audioConnected, displaced, endBroadcast]);
 
   const goLivePressedRef = useRef(goLivePressed);
   goLivePressedRef.current = goLivePressed;
@@ -427,6 +441,7 @@ export function SpeakerStudio({
       prepareSend();
       setEffectiveMuted(action.paused);
       setLastEnd(null);
+      setFailure(null);
       setGoLivePressed(true);
       setStartedAt(Date.now());
     }
@@ -598,7 +613,10 @@ export function SpeakerStudio({
       action={preflightAction({ linkUp, handoverKnown, handover })}
       handoverBusy={handoverBusy}
       handoverFailed={handoverFailed}
-      onRequestHandover={() => runHandover(onRequestHandover)}
+      onRequestHandover={() => {
+        setFailure(null);
+        runHandover(onRequestHandover);
+      }}
       onCancelHandover={() => runHandover(onCancelHandover)}
       onTakeOver={() => runHandover(onTakeOver)}
       eventName={eventName}
@@ -615,10 +633,12 @@ export function SpeakerStudio({
         setEffectiveMuted(false);
         setGoLivePressed(true);
         setLastEnd(null);
+        setFailure(null);
         setStartedAt(Date.now());
         void produce();
       }}
       link={link}
+      failure={failure}
     />
   );
 }
