@@ -5,7 +5,7 @@ import type {
   AnchoredRow,
 } from '@hallspeak/client-core/channel';
 import { type ChannelStatusEntry, rollbackMutedAfterFailure } from '@hallspeak/client-core/channel';
-import { isLinkUp, resolveLinkState } from '@hallspeak/client-core/media';
+import { isLinkUp, useLinkState } from '@hallspeak/client-core/media';
 import type { AnchoredHandover, SocketClient, SocketStatus } from '@hallspeak/client-core/socket';
 import type { components } from '@hallspeak/contract/openapi';
 import type { AiTextStatus, StudioSettings } from '@hallspeak/contract/socket';
@@ -120,7 +120,7 @@ export function SpeakerStudio({
   const { preferences, setPreferences } = useAudioPreferences();
   const mic = useMicCapture(preferences);
   const media = useMedia(socket);
-  const link = resolveLinkState({
+  const link = useLinkState({
     socketStatus: status,
     hasConnected,
     mediaHealth: media.health,

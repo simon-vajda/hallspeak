@@ -12,7 +12,7 @@ import {
   isLinkUp,
   type LinkState,
   linkLabel,
-  resolveLinkState,
+  useLinkState,
 } from '@hallspeak/client-core/media';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useEventSocket } from '@/socket/provider';
@@ -74,7 +74,7 @@ export function useListener(input: {
     holdDeadline: null,
   });
 
-  const link = resolveLinkState({
+  const link = useLinkState({
     socketStatus: status,
     hasConnected,
     mediaHealth: media.health,
