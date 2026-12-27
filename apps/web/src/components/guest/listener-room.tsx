@@ -14,7 +14,7 @@ import {
   consumerPlan,
   isLinkUp,
   mayAttachConsumerTrack,
-  resolveLinkState,
+  useLinkState,
 } from '@hallspeak/client-core/media';
 import type { SocketStatus } from '@hallspeak/client-core/socket';
 import type { components } from '@hallspeak/contract/openapi';
@@ -91,7 +91,7 @@ export function ListenerRoom({
     pause: pauseCarrier,
   } = useMediaSessionCarrier(() => pauseListeningRef.current?.());
 
-  const link = resolveLinkState({
+  const link = useLinkState({
     socketStatus: status,
     hasConnected,
     mediaHealth: media.health,

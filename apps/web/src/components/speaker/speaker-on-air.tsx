@@ -3,7 +3,7 @@ import type {
   AnchoredResolution,
   AnchoredRow,
 } from '@hallspeak/client-core/channel';
-import { isLinkUp, type LinkState } from '@hallspeak/client-core/media';
+import type { LinkState } from '@hallspeak/client-core/media';
 import type { components } from '@hallspeak/contract/openapi';
 import { Mic, MicOff } from 'lucide-react';
 import { type ComponentProps, useLayoutEffect, useState } from 'react';
@@ -31,15 +31,6 @@ import { type BroadcastState, type GuestAccess, studioBadge } from './speaker-st
 
 type PublicChannel = components['schemas']['PublicChannel'];
 
-const TARGET_LABEL: Record<BroadcastState, string> = {
-  'pre-flight': 'Mute',
-  connecting: 'Connecting',
-  live: 'Mute',
-  muted: 'Muted',
-  'handing-over': 'Mute',
-  displaced: 'Mute',
-};
-
 export function SpeakerOnAir({
   channel,
   eventName,
@@ -54,6 +45,7 @@ export function SpeakerOnAir({
   reportResolution,
   reportsKnown,
   state,
+  muted,
   link,
   handoverPending,
   handoverExpiresAt,
@@ -81,6 +73,8 @@ export function SpeakerOnAir({
   reportResolution: AnchoredResolution | null;
   reportsKnown: boolean;
   state: BroadcastState;
+  /** Apart from `state`, which cannot say it before a producer exists. */
+  muted: boolean;
   link: LinkState;
   /** A colleague has asked for the channel and is waiting on this interpreter. */
   handoverPending: boolean;
@@ -98,9 +92,8 @@ export function SpeakerOnAir({
   }, []);
   const wakeLock = useScreenWakeLock();
   const [confirming, setConfirming] = useState(false);
-  const isMuted = state === 'muted';
   const handingOver = state === 'handing-over';
-  const badge = studioBadge(state, isLinkUp(link));
+  const badge = studioBadge(state, link);
 
   const exit = ({ className, buttonClassName }: { className: string; buttonClassName: string }) => (
     <div className={cn('w-full flex-col items-center', className)}>
@@ -142,20 +135,14 @@ export function SpeakerOnAir({
             <StudioTitle eventName={eventName} name={channel.name} badge={badge} />
             <div className="mt-4.5 flex justify-center py-10 lg:mt-7">
               <PlayTarget
-                icon={isMuted ? <MicOff /> : <Mic />}
-                label={TARGET_LABEL[state]}
-                variant={isMuted ? 'danger' : 'live'}
+                icon={muted ? <MicOff /> : <Mic />}
+                label={muted ? 'Muted' : 'Mute'}
+                variant={muted ? 'danger' : 'live'}
                 // Narrower than the badge's `live`: the rings mean samples are moving, which a
                 // muted producer is not doing.
-                rings={state === 'live'}
-                // Only before a producer exists. A dropped socket must not take the mute with
-                // it: `producer.pause()` is local and stops the audio on its own, so an
-                // interpreter who needs to cut a hot mic can always do it, and the failed
-                // server call leaves them muted rather than undoing it.
-                disabled={state === 'connecting'}
-                // The dashed rim is this screen's affordance, not the shared primitive's, and
-                // the design leaves the fill at full strength behind it.
-                className="disabled:border-dashed disabled:border-border disabled:opacity-100"
+                rings={state === 'live' && badge.live}
+                // Never disabled: muting is local before a producer exists and during an
+                // outage alike, so an interpreter can always cut a hot mic.
                 onClick={onToggleMute}
               />
             </div>
@@ -170,7 +157,7 @@ export function SpeakerOnAir({
             <ListenerReports rows={reports} resolution={reportResolution} known={reportsKnown} />
             {aiTextPanel ? <AiTextPanel {...aiTextPanel} /> : null}
             <OnAirStats startedAt={startedAt} listeners={listeners} guests={guests} />
-            <InputLevelPanel analyser={mic.analyser} muted={isMuted} />
+            <InputLevelPanel analyser={mic.analyser} muted={muted} />
             <AudioSettings
               mic={mic}
               preferences={preferences}

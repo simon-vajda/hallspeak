@@ -7,10 +7,14 @@ import { BAR_COUNT, type ConnectionGrade, gradeStats, type MediaStats } from './
  */
 export type MediaHealth = 'idle' | 'connecting' | 'connected' | 'trouble' | 'failed';
 
+/**
+ * `usable` says whether the link can still carry a negotiation. A media leg being opened or
+ * rebuilt under a connected socket can; one in trouble, or one without a socket, cannot.
+ */
 export type LinkState =
   | { kind: 'idle' }
-  | { kind: 'connecting' }
-  | { kind: 'reconnecting' }
+  | { kind: 'connecting'; usable: boolean }
+  | { kind: 'reconnecting'; usable: boolean }
   | { kind: 'connected' }
   | { kind: 'flowing'; grade: ConnectionGrade }
   | { kind: 'lost' };
@@ -27,6 +31,11 @@ export interface LinkStateInput {
    * answering a question nobody asked.
    */
   mediaWanted: boolean;
+  /**
+   * Whether audio has connected since this screen last started wanting it. The socket's own
+   * `hasConnected` cannot stand in: it is true long before the first audio path exists.
+   */
+  audioHasConnected: boolean;
 }
 
 /** Resolves both connection legs once, with terminal and rebuilding states taking priority. */
@@ -44,35 +53,50 @@ export function resolveLinkState(input: LinkStateInput): LinkState {
   if (!input.mediaWanted && input.socketStatus === 'connected') {
     return { kind: 'idle' };
   }
-  if (
-    !input.hasConnected &&
-    (input.socketStatus !== 'connected' || input.mediaHealth === 'connecting')
-  ) {
-    return { kind: 'connecting' };
+  if (input.socketStatus === 'connected' && input.mediaHealth === 'connected') {
+    return input.stats === null
+      ? { kind: 'connected' }
+      : { kind: 'flowing', grade: gradeStats(input.stats) };
   }
-  if (
-    input.hasConnected &&
-    (input.socketStatus !== 'connected' || input.mediaHealth === 'trouble')
-  ) {
-    return { kind: 'reconnecting' };
-  }
-  if (
-    input.socketStatus === 'connected' &&
-    input.mediaHealth === 'connected' &&
-    input.stats !== null
-  ) {
-    return { kind: 'flowing', grade: gradeStats(input.stats) };
-  }
-  return { kind: 'connected' };
+  const connectedBefore = input.mediaWanted ? input.audioHasConnected : input.hasConnected;
+  return {
+    kind: connectedBefore ? 'reconnecting' : 'connecting',
+    usable: input.socketStatus === 'connected' && input.mediaHealth !== 'trouble',
+  };
 }
 
 /**
  * Whether the link is working, as opposed to being reported on. `idle` counts: it is only
  * reachable under a connected socket, and it means no media session was asked for — not that
- * anything is broken. Callers gate broadcast copy on this, never on the line's own vocabulary.
+ * anything is broken. A usable leg counts too, although no audio is connected yet: listeners
+ * open their replacement consumer only while this is true, so reading a rebuild as down would
+ * leave nobody to ask for the new transport. Listener copy gates on this, never on the line's
+ * own vocabulary.
  */
 export function isLinkUp(state: LinkState): boolean {
-  return state.kind === 'idle' || state.kind === 'connected' || state.kind === 'flowing';
+  switch (state.kind) {
+    case 'connecting':
+    case 'reconnecting':
+      return state.usable;
+    case 'lost':
+      return false;
+    default:
+      return true;
+  }
+}
+
+/** Whether audio has a working path, which `isLinkUp` alone does not say. */
+export function isAudioConnected(state: LinkState): boolean {
+  return state.kind === 'connected' || state.kind === 'flowing';
+}
+
+/** Carries `audioHasConnected` forward: per request for audio, not per socket or transport. */
+export function audioHasConnectedNext(
+  previous: boolean,
+  mediaWanted: boolean,
+  link: LinkState,
+): boolean {
+  return mediaWanted && (previous || isAudioConnected(link));
 }
 
 /** Design's nine bars, filled only while current samples are flowing. */

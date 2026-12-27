@@ -1,4 +1,12 @@
-import type { AnchoredHandover } from '@hallspeak/client-core/socket';
+import type { ChannelStatusEntry } from '@hallspeak/client-core/channel';
+import {
+  isAudioConnected,
+  type LinkState,
+  linkLabel,
+  type MediaHealth,
+  resolveLinkState,
+} from '@hallspeak/client-core/media';
+import type { AnchoredHandover, SocketStatus } from '@hallspeak/client-core/socket';
 import { SocketError } from '@hallspeak/contract/socket';
 import { describe, expect, it } from 'vitest';
 import {
@@ -13,7 +21,10 @@ import {
   isHandingOver,
   onReconnect,
   preflightAction,
+  producerDrop,
   studioBadge,
+  studioMediaHealth,
+  studioMute,
 } from './speaker-studio-state';
 
 const base: BroadcastInput = {
@@ -138,6 +149,58 @@ describe('onReconnect', () => {
         handover: undefined,
       }),
     ).toEqual({ type: 'none' });
+  });
+});
+
+describe('producerDrop', () => {
+  const gone = {
+    hadProducer: true,
+    hasProducer: false,
+    goLivePressed: true,
+    lastEnd: null,
+    displaced: false,
+    muted: false,
+  };
+
+  it('records a producer that disappeared from a wanted broadcast, in its mute state', () => {
+    for (const muted of [true, false]) {
+      expect(producerDrop({ ...gone, muted })).toEqual({ reason: 'dropped', muted });
+    }
+  });
+
+  it('leads to a restart in the same mute state', () => {
+    for (const muted of [true, false]) {
+      expect(
+        onReconnect({
+          goLivePressed: true,
+          lastEnd: producerDrop({ ...gone, muted }),
+          displaced: false,
+          handoverKnown: true,
+          handover: held({ holder: 'self', role: 'live' }),
+        }),
+      ).toEqual({ type: 're-produce', paused: muted });
+    }
+  });
+
+  it('records nothing on a first Go live, which has no producer yet', () => {
+    expect(producerDrop({ ...gone, hadProducer: false })).toBeNull();
+  });
+
+  it('records nothing while the producer is still there', () => {
+    expect(producerDrop({ ...gone, hasProducer: true })).toBeNull();
+  });
+
+  it('records nothing once the broadcast is over, however it ended', () => {
+    expect(producerDrop({ ...gone, lastEnd: { reason: 'deliberate' } })).toBeNull();
+    expect(producerDrop({ ...gone, displaced: true })).toBeNull();
+    // A completed handover returns to pre-flight in the same update that drops the producer.
+    expect(producerDrop({ ...gone, goLivePressed: false })).toBeNull();
+  });
+
+  it('leaves a drop that is already recorded alone', () => {
+    expect(
+      producerDrop({ ...gone, lastEnd: { reason: 'dropped', muted: true }, muted: false }),
+    ).toBeNull();
   });
 });
 
@@ -333,6 +396,100 @@ describe('onReconnect with a handover snapshot', () => {
   });
 });
 
+describe('studioMute', () => {
+  const status = (over: Partial<ChannelStatusEntry> = {}): ChannelStatusEntry => ({
+    online: true,
+    muted: false,
+    producerId: 'own',
+    incomingProducerId: null,
+    revision: 1,
+    ...over,
+  });
+  const settled = {
+    linkUp: true,
+    producerId: 'own',
+    settledProducerId: 'own',
+    channelStatus: status(),
+    localMuted: false,
+    requestPending: false,
+  };
+
+  it('shows a press at once, before the server has answered it', () => {
+    for (const localMuted of [true, false]) {
+      expect(
+        studioMute({
+          ...settled,
+          localMuted,
+          requestPending: true,
+          channelStatus: status({ muted: !localMuted }),
+        }),
+      ).toEqual({ muted: localMuted, settles: false, resend: false });
+    }
+  });
+
+  it('uses the local state without a producer, whatever a colleague did', () => {
+    expect(
+      studioMute({
+        ...settled,
+        producerId: null,
+        channelStatus: status({ producerId: 'colleague', muted: true }),
+      }).muted,
+    ).toBe(false);
+  });
+
+  it("uses the local state while the channel still names the colleague's producer", () => {
+    for (const localMuted of [true, false]) {
+      expect(
+        studioMute({
+          ...settled,
+          settledProducerId: null,
+          localMuted,
+          channelStatus: status({
+            producerId: 'colleague',
+            incomingProducerId: 'own',
+            muted: !localMuted,
+          }),
+        }),
+      ).toEqual({ muted: localMuted, settles: false, resend: false });
+    }
+  });
+
+  it('follows the server for its own producer on a working link', () => {
+    expect(studioMute({ ...settled, channelStatus: status({ muted: true }) }).muted).toBe(true);
+  });
+
+  it('keeps and resends the local state when the first snapshot of its producer disagrees', () => {
+    for (const localMuted of [true, false]) {
+      expect(
+        studioMute({
+          ...settled,
+          settledProducerId: null,
+          localMuted,
+          channelStatus: status({ muted: !localMuted }),
+        }),
+      ).toEqual({ muted: localMuted, settles: false, resend: true });
+    }
+  });
+
+  it('settles on the first snapshot that agrees', () => {
+    expect(studioMute({ ...settled, settledProducerId: null })).toEqual({
+      muted: false,
+      settles: true,
+      resend: false,
+    });
+  });
+
+  it('prefers the local state while the link cannot be used', () => {
+    expect(studioMute({ ...settled, linkUp: false, localMuted: true }).muted).toBe(true);
+  });
+
+  it('uses the local state until the server has said anything', () => {
+    for (const channelStatus of [undefined, status({ muted: null })]) {
+      expect(studioMute({ ...settled, localMuted: true, channelStatus }).muted).toBe(true);
+    }
+  });
+});
+
 describe('isClaimMoved', () => {
   it('recognises the produce refusal that means another studio took the channel', () => {
     expect(isClaimMoved(new SocketError('channel_taken', 'Another interpreter is on air.'))).toBe(
@@ -380,53 +537,117 @@ describe('hasLostClaim', () => {
   });
 });
 
+describe('studioMediaHealth', () => {
+  it('counts a connected transport only together with a producer', () => {
+    expect(studioMediaHealth('connected', true)).toBe('connected');
+    expect(studioMediaHealth('connected', false)).toBe('connecting');
+  });
+
+  it('passes every other reading through', () => {
+    for (const health of ['idle', 'connecting', 'trouble', 'failed'] as const) {
+      expect(studioMediaHealth(health, true)).toBe(health);
+      expect(studioMediaHealth(health, false)).toBe(health);
+    }
+  });
+});
+
 describe('studioBadge', () => {
-  const STATES: BroadcastState[] = [
-    'pre-flight',
-    'connecting',
-    'live',
-    'muted',
-    'handing-over',
-    'displaced',
-  ];
+  const CONNECTED: LinkState = { kind: 'connected' };
+  const ON_AIR_SCREEN: BroadcastState[] = ['connecting', 'live', 'muted', 'handing-over'];
 
   it('reads pre-flight as off air with no dot', () => {
-    expect(studioBadge('pre-flight', true)).toEqual({
+    expect(studioBadge('pre-flight', { kind: 'idle' })).toEqual({
       label: 'Off air',
       live: false,
       showDot: false,
     });
   });
 
-  it('reports a producer on a working link as on air', () => {
-    expect(studioBadge('live', true)).toEqual({ label: 'On air', live: true, showDot: true });
-    expect(studioBadge('muted', true)).toEqual({
+  it('reads a producer whose audio is connected as on air', () => {
+    expect(studioBadge('live', CONNECTED)).toEqual({ label: 'On air', live: true, showDot: true });
+    expect(studioBadge('muted', { kind: 'flowing', grade: 'poor' })).toEqual({
       label: 'On air · muted',
       live: true,
       showDot: true,
     });
-    expect(studioBadge('handing-over', true)).toMatchObject({ label: 'On air', live: true });
+    expect(studioBadge('handing-over', CONNECTED)).toMatchObject({ label: 'On air', live: true });
   });
 
-  it('withholds on air while the link is down', () => {
-    for (const state of ['live', 'muted', 'handing-over'] as const) {
-      expect(studioBadge(state, false)).toMatchObject({ label: 'Going live…', live: false });
-    }
-  });
-
-  it('reads connecting as going live', () => {
-    expect(studioBadge('connecting', true)).toMatchObject({ label: 'Going live…', live: false });
-  });
-
-  it('never names or reflects another interpreter', () => {
-    for (const state of STATES) {
-      for (const linkUp of [true, false]) {
-        const badge = studioBadge(state, linkUp);
-        expect(badge.label).not.toMatch(/interpreter/i);
-        const hasProducer = state === 'live' || state === 'muted' || state === 'handing-over';
-        expect(badge.live).toBe(hasProducer && linkUp);
+  it('withholds on air from a producer whose audio has not connected yet', () => {
+    for (const state of ON_AIR_SCREEN) {
+      for (const usable of [true, false]) {
+        expect(studioBadge(state, { kind: 'connecting', usable })).toEqual({
+          label: 'Going live…',
+          live: false,
+          showDot: true,
+        });
       }
     }
+  });
+
+  it('reads lost audio as reconnecting, with or without a producer', () => {
+    for (const state of ON_AIR_SCREEN) {
+      for (const usable of [true, false]) {
+        expect(studioBadge(state, { kind: 'reconnecting', usable })).toEqual({
+          label: 'Reconnecting…',
+          live: false,
+          showDot: true,
+        });
+      }
+    }
+  });
+
+  it('reads a link that ended for good as off air', () => {
+    for (const state of ON_AIR_SCREEN) {
+      expect(studioBadge(state, { kind: 'lost' })).toEqual({
+        label: 'Off air',
+        live: false,
+        showDot: false,
+      });
+    }
+  });
+
+  it('never contradicts the connection line', () => {
+    const sockets: SocketStatus[] = ['connecting', 'connected', 'lost', 'error'];
+    const healths: MediaHealth[] = ['idle', 'connecting', 'connected', 'trouble', 'failed'];
+    const flags = [true, false];
+    const seen = new Set<string>();
+
+    for (const socketStatus of sockets) {
+      for (const health of healths) {
+        for (const hasProducer of flags) {
+          for (const audioHasConnected of flags) {
+            for (const isMuted of flags) {
+              for (const handingOver of flags) {
+                const link = resolveLinkState({
+                  socketStatus,
+                  hasConnected: true,
+                  mediaHealth: studioMediaHealth(health, hasProducer),
+                  stats: null,
+                  mediaWanted: true,
+                  audioHasConnected,
+                });
+                const state = broadcastState({ ...base, hasProducer, isMuted, handingOver });
+                const badge = studioBadge(state, link);
+                const onAir = /^On air/.test(badge.label);
+
+                expect(onAir).toBe(isAudioConnected(link));
+                expect(badge.live).toBe(onAir);
+                seen.add(`${badge.label} | ${linkLabel(link)}`);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    expect([...seen].sort()).toEqual([
+      'Going live… | Connecting…',
+      'Off air | Connection lost',
+      'On air | Connected',
+      'On air · muted | Connected',
+      'Reconnecting… | Reconnecting…',
+    ]);
   });
 });
 

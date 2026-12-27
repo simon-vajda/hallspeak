@@ -4,6 +4,7 @@ import { Mic } from 'lucide-react';
 import { useLayoutEffect } from 'react';
 import { AppHeader } from '@/components/app-header';
 import { ConnectionLine } from '@/components/connection-line';
+import { BroadcastFailureAlert } from '@/components/speaker/broadcast-failure-alert';
 import { GuestAccessLine } from '@/components/speaker/guest-access-line';
 import { HandoverAlert } from '@/components/speaker/handover-alert';
 import { HandoverCountdown, useHandoverRemaining } from '@/components/speaker/handover-countdown';
@@ -14,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { VersionFooter } from '@/components/version-footer';
 import type { AudioPreferences } from '@/lib/audio/preferences';
 import type { useMicCapture } from '@/lib/audio/use-mic-capture';
+import type { BroadcastFailure } from '@/lib/broadcast-failure-copy';
 import {
   CANCEL_REQUEST,
   HANDOVER_FAILED,
@@ -37,6 +39,7 @@ export function SpeakerPreflight({
   canGoLive,
   onGoLive,
   link,
+  failure,
   action,
   handoverBusy,
   handoverFailed,
@@ -55,6 +58,8 @@ export function SpeakerPreflight({
   canGoLive: boolean;
   onGoLive: () => void;
   link: LinkState;
+  /** Why the last broadcast gave up, until the next attempt starts. */
+  failure: BroadcastFailure | null;
   /** What this studio may do about the channel right now, decided by the server's snapshot. */
   action: PreflightAction;
   handoverBusy: boolean;
@@ -85,6 +90,7 @@ export function SpeakerPreflight({
               ? PREFLIGHT_CHECKING_NOTE
               : ''}
         </p>
+        {failure ? <BroadcastFailureAlert failure={failure} className="mb-6" /> : null}
         {alert ? (
           <HandoverAlert
             tone="warn"
@@ -97,7 +103,7 @@ export function SpeakerPreflight({
         <StudioTitle
           eventName={eventName}
           name={channel.name}
-          badge={studioBadge('pre-flight', true)}
+          badge={studioBadge('pre-flight', link)}
         />
 
         <div className="mt-6 flex flex-1 flex-col gap-4 lg:mt-8 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5.5">

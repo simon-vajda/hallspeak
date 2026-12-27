@@ -3,12 +3,15 @@
  * browser.
  */
 
+import type { ChannelStatusEntry } from '@hallspeak/client-core/channel';
+import { isAudioConnected, type LinkState, type MediaHealth } from '@hallspeak/client-core/media';
 import type { AnchoredHandover } from '@hallspeak/client-core/socket';
 import { SocketError, type StudioSettings } from '@hallspeak/contract/socket';
 
 /**
- * `live` is derived from a producer existing, never set optimistically on the click: the
- * screen must not say On air before the server has one.
+ * `live` is derived from a producer existing, never set optimistically on the click. It says
+ * what the server has accepted, not that audio reaches it: `studioBadge` reads On air only
+ * once the link has connected as well.
  *
  * `handing-over` is still transmitting: the outgoing interpreter keeps the air until the
  * incoming producer exists, so nothing goes silent in the swap.
@@ -50,7 +53,6 @@ export function broadcastState(input: BroadcastInput): BroadcastState {
   return input.isMuted ? 'muted' : 'live';
 }
 
-/** Only this state has audio reaching anyone; every claim in the copy hangs off it. */
 export function isBroadcasting(state: BroadcastState): boolean {
   return state === 'live';
 }
@@ -81,29 +83,63 @@ const BADGE_LABEL: Record<BroadcastState, string> = {
 };
 
 /**
- * This studio's state and nothing else: a colleague on the channel is an alert above the title,
- * never a badge that reads as this studio being live. A producer held locally while signalling
- * is down is not reaching anyone, so it falls back to the pre-producer wording.
+ * The media health the studio reports. A transport kept from an earlier broadcast is already
+ * connected while the next producer is still being requested, and nothing is sent until then.
  */
-export function studioBadge(state: BroadcastState, linkUp: boolean): StudioBadge {
-  const hasProducer = state === 'live' || state === 'muted' || state === 'handing-over';
-  const live = hasProducer && linkUp;
-  return {
-    label: hasProducer && !live ? BADGE_LABEL.connecting : BADGE_LABEL[state],
-    live,
-    showDot: state !== 'pre-flight' && state !== 'displaced',
-  };
+export function studioMediaHealth(health: MediaHealth, hasProducer: boolean): MediaHealth {
+  return health === 'connected' && !hasProducer ? 'connecting' : health;
 }
 
 /**
- * How long a broadcast survives a link the client cannot re-establish. Socket.IO retries
- * forever, so without a deadline the studio sits on `Reconnecting…` with nothing behind it;
- * the same 30 seconds the listener holds for a dropped producer.
+ * This studio's state and nothing else: a colleague on the channel is an alert above the title,
+ * never a badge that reads as this studio being live. The server accepts a producer before any
+ * audio path exists, so On air waits for the link, and the badge names what the connection
+ * line below it names.
+ */
+export function studioBadge(state: BroadcastState, link: LinkState): StudioBadge {
+  if (state === 'pre-flight' || state === 'displaced' || link.kind === 'lost') {
+    return { label: BADGE_LABEL['pre-flight'], live: false, showDot: false };
+  }
+  if (link.kind === 'reconnecting') {
+    return { label: 'Reconnecting…', live: false, showDot: true };
+  }
+  if (state === 'connecting' || !isAudioConnected(link)) {
+    return { label: BADGE_LABEL.connecting, live: false, showDot: true };
+  }
+  return { label: BADGE_LABEL[state], live: true, showDot: true };
+}
+
+/**
+ * How long a broadcast survives without connected audio, whether it never arrived or was lost.
+ * Socket.IO retries forever, so without a deadline the studio sits on `Reconnecting…` with
+ * nothing behind it; the same 30 seconds the listener holds for a dropped producer.
  */
 export const LINK_DROP_GRACE_MS = 30_000;
 
 /** Why the last broadcast stopped, including the state a dropped producer must restore. */
 export type BroadcastEnd = { reason: 'deliberate' } | { reason: 'dropped'; muted: boolean };
+
+export interface ProducerDropInput {
+  hadProducer: boolean;
+  hasProducer: boolean;
+  goLivePressed: boolean;
+  lastEnd: BroadcastEnd | null;
+  displaced: boolean;
+  muted: boolean;
+}
+
+/**
+ * A producer that disappears while its broadcast is still wanted is a drop, whatever took it:
+ * replacing a dead transport does, and the socket stays up throughout. Null when there is
+ * nothing to record.
+ */
+export function producerDrop(input: ProducerDropInput): BroadcastEnd | null {
+  const gone = input.hadProducer && !input.hasProducer;
+  if (!gone || !input.goLivePressed || input.displaced || input.lastEnd !== null) {
+    return null;
+  }
+  return { reason: 'dropped', muted: input.muted };
+}
 
 export interface ReconnectInput {
   goLivePressed: boolean;
@@ -154,6 +190,58 @@ export function onReconnect(input: ReconnectInput): ReconnectAction {
     return { type: 'none' };
   }
   return { type: 're-produce', paused: input.lastEnd.muted };
+}
+
+export interface StudioMuteInput {
+  linkUp: boolean;
+  /** This studio's own producer. */
+  producerId: string | null;
+  /** The producer whose first snapshot has already agreed with this studio. */
+  settledProducerId: string | null;
+  channelStatus: ChannelStatusEntry | undefined;
+  /** What the interpreter last pressed. */
+  localMuted: boolean;
+  /** A press the server has not answered yet, so its snapshot still shows the state before it. */
+  requestPending: boolean;
+}
+
+export interface StudioMute {
+  muted: boolean;
+  /** The server's snapshot now agrees with this studio, so later ones may be followed. */
+  settles: boolean;
+  /** The server holds this studio's producer in the other state and has to be told again. */
+  resend: boolean;
+}
+
+/**
+ * Which mute state to show. The server's counts only on a working link and only for this
+ * studio's own producer: during a swap the channel still names the colleague's, and a snapshot
+ * from before the socket dropped describes a channel nobody is updating.
+ *
+ * The first snapshot naming this producer may predate a press made while it was opening, and
+ * the server refuses an incoming studio's mute until the claim moves. So a disagreement there
+ * is the server being behind, not news.
+ */
+export function studioMute(input: StudioMuteInput): StudioMute {
+  const { channelStatus: status, localMuted, producerId } = input;
+  const ownMuted =
+    input.linkUp && producerId !== null && status?.online && status.producerId === producerId
+      ? status.muted
+      : null;
+  if (ownMuted === null) {
+    return { muted: localMuted, settles: false, resend: false };
+  }
+  if (ownMuted === localMuted) {
+    return { muted: localMuted, settles: true, resend: false };
+  }
+  if (input.settledProducerId !== producerId) {
+    return { muted: localMuted, settles: false, resend: true };
+  }
+  return {
+    muted: input.requestPending ? localMuted : ownMuted,
+    settles: false,
+    resend: false,
+  };
 }
 
 /** The handover snapshot as the studio holds it, with the flag saying it has been heard. */
