@@ -98,7 +98,7 @@ Applies to the server and both clients.
 - A transport stuck `new`, `connecting` or `disconnected` for five seconds recovers on a ladder: first an ICE restart on the same transport, then full rebuilds, giving up after four. A direction that has never reached `connected` waits `ICE_FIRST_GATHER_DELAY_MS` instead; that fact and the attempt count live on the session per direction, so a rebuild neither shortens the deadline nor restarts the ladder. `failed` skips the restart and rebuilds immediately. A socket connect supersedes any attempt in flight.
 - A rebuild calls `media:close-transport` first: the server permits one transport per direction per socket.
 - Rebuilt transports inherit a Chromium page's stale network view; only a reload recovers. At the first five-second snapshot a receive transport whose literal local and offered candidate families don't overlap, with no candidate pairs, exposes the listener's `Reconnect` reload while recovery continues. Hostname or unknown-family candidates never justify that diagnosis. See `docs/solutions/integration-issues/recover-a-chromium-listener-whose-page-cannot-see-the-new-network.md`.
-- A speaker re-produces after reconnect with the same `paused` value it had at drop time; recovery never forces a speaker muted or unmuted.
+- A speaker re-produces after reconnect with the same `paused` value it had at drop time; recovery never forces a speaker muted or unmuted. A rebuilt send transport does the same without a reconnect: the producer that went with the old one is recorded as a drop and restarted with the current mute state.
 
 ## Cross-cutting product rules
 
