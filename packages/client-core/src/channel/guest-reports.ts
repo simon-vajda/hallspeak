@@ -1,5 +1,5 @@
-import type { SentMap } from '@hallspeak/client-core/channel';
 import type { ReportCategory } from '@hallspeak/contract/socket';
+import type { SentMap } from './report-state';
 
 export interface ChannelReports {
   /** When each category was last accepted, which is what the sheet's own disable reads. */

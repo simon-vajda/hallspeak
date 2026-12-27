@@ -1,15 +1,12 @@
-import type { SentMap } from '@hallspeak/client-core/channel';
+import type { GuestReports } from '@hallspeak/client-core/channel';
 import type { SocketClient } from '@hallspeak/client-core/socket';
 import type { ReportCategory } from '@hallspeak/contract/socket';
 import { unwrap } from '@hallspeak/contract/socket';
 
 export type ReportOutcome = { ok: true } | { ok: false; message: string };
 
-export interface ChannelReports {
-  /** When each category was last accepted, which is what the sheet's own disable reads. */
-  sent: SentMap;
-  /** This connection has a problem reported and not yet said to be fixed. */
-  open: boolean;
+export interface EventReports {
+  byChannel: GuestReports;
   send: (slug: string, category: ReportCategory) => Promise<ReportOutcome>;
   resolve: (slug: string) => Promise<ReportOutcome>;
 }

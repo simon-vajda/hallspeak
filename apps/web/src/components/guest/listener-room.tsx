@@ -7,6 +7,7 @@ import {
   listenerMediaPlayAction,
   playTargetLabel,
   reconcileListenIntent,
+  reportsFor,
   showListenRings,
   statusNote,
 } from '@hallspeak/client-core/channel';
@@ -32,7 +33,6 @@ import { Button } from '@/components/ui/button';
 import { VersionFooter } from '@/components/version-footer';
 import { useListenerMediaSession } from '@/lib/audio/use-listener-media-session';
 import { useMediaSessionCarrier } from '@/lib/audio/use-media-session-carrier';
-import { reportsFor } from '@/lib/guest-reports';
 import { logError } from '@/lib/log';
 import { isSuperseded } from '@/lib/media/superseded';
 import { cn } from '@/lib/utils';
