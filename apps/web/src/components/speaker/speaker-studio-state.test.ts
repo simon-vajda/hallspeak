@@ -1,5 +1,12 @@
 import type { ChannelStatusEntry } from '@hallspeak/client-core/channel';
-import type { AnchoredHandover } from '@hallspeak/client-core/socket';
+import {
+  isAudioConnected,
+  type LinkState,
+  linkLabel,
+  type MediaHealth,
+  resolveLinkState,
+} from '@hallspeak/client-core/media';
+import type { AnchoredHandover, SocketStatus } from '@hallspeak/client-core/socket';
 import { SocketError } from '@hallspeak/contract/socket';
 import { describe, expect, it } from 'vitest';
 import {
@@ -16,6 +23,7 @@ import {
   preflightAction,
   producerDrop,
   studioBadge,
+  studioMediaHealth,
   studioMute,
 } from './speaker-studio-state';
 
@@ -515,53 +523,117 @@ describe('hasLostClaim', () => {
   });
 });
 
+describe('studioMediaHealth', () => {
+  it('counts a connected transport only together with a producer', () => {
+    expect(studioMediaHealth('connected', true)).toBe('connected');
+    expect(studioMediaHealth('connected', false)).toBe('connecting');
+  });
+
+  it('passes every other reading through', () => {
+    for (const health of ['idle', 'connecting', 'trouble', 'failed'] as const) {
+      expect(studioMediaHealth(health, true)).toBe(health);
+      expect(studioMediaHealth(health, false)).toBe(health);
+    }
+  });
+});
+
 describe('studioBadge', () => {
-  const STATES: BroadcastState[] = [
-    'pre-flight',
-    'connecting',
-    'live',
-    'muted',
-    'handing-over',
-    'displaced',
-  ];
+  const CONNECTED: LinkState = { kind: 'connected' };
+  const ON_AIR_SCREEN: BroadcastState[] = ['connecting', 'live', 'muted', 'handing-over'];
 
   it('reads pre-flight as off air with no dot', () => {
-    expect(studioBadge('pre-flight', true)).toEqual({
+    expect(studioBadge('pre-flight', { kind: 'idle' })).toEqual({
       label: 'Off air',
       live: false,
       showDot: false,
     });
   });
 
-  it('reports a producer on a working link as on air', () => {
-    expect(studioBadge('live', true)).toEqual({ label: 'On air', live: true, showDot: true });
-    expect(studioBadge('muted', true)).toEqual({
+  it('reads a producer whose audio is connected as on air', () => {
+    expect(studioBadge('live', CONNECTED)).toEqual({ label: 'On air', live: true, showDot: true });
+    expect(studioBadge('muted', { kind: 'flowing', grade: 'poor' })).toEqual({
       label: 'On air · muted',
       live: true,
       showDot: true,
     });
-    expect(studioBadge('handing-over', true)).toMatchObject({ label: 'On air', live: true });
+    expect(studioBadge('handing-over', CONNECTED)).toMatchObject({ label: 'On air', live: true });
   });
 
-  it('withholds on air while the link is down', () => {
-    for (const state of ['live', 'muted', 'handing-over'] as const) {
-      expect(studioBadge(state, false)).toMatchObject({ label: 'Going live…', live: false });
-    }
-  });
-
-  it('reads connecting as going live', () => {
-    expect(studioBadge('connecting', true)).toMatchObject({ label: 'Going live…', live: false });
-  });
-
-  it('never names or reflects another interpreter', () => {
-    for (const state of STATES) {
-      for (const linkUp of [true, false]) {
-        const badge = studioBadge(state, linkUp);
-        expect(badge.label).not.toMatch(/interpreter/i);
-        const hasProducer = state === 'live' || state === 'muted' || state === 'handing-over';
-        expect(badge.live).toBe(hasProducer && linkUp);
+  it('withholds on air from a producer whose audio has not connected yet', () => {
+    for (const state of ON_AIR_SCREEN) {
+      for (const usable of [true, false]) {
+        expect(studioBadge(state, { kind: 'connecting', usable })).toEqual({
+          label: 'Going live…',
+          live: false,
+          showDot: true,
+        });
       }
     }
+  });
+
+  it('reads lost audio as reconnecting, with or without a producer', () => {
+    for (const state of ON_AIR_SCREEN) {
+      for (const usable of [true, false]) {
+        expect(studioBadge(state, { kind: 'reconnecting', usable })).toEqual({
+          label: 'Reconnecting…',
+          live: false,
+          showDot: true,
+        });
+      }
+    }
+  });
+
+  it('reads a link that ended for good as off air', () => {
+    for (const state of ON_AIR_SCREEN) {
+      expect(studioBadge(state, { kind: 'lost' })).toEqual({
+        label: 'Off air',
+        live: false,
+        showDot: false,
+      });
+    }
+  });
+
+  it('never contradicts the connection line', () => {
+    const sockets: SocketStatus[] = ['connecting', 'connected', 'lost', 'error'];
+    const healths: MediaHealth[] = ['idle', 'connecting', 'connected', 'trouble', 'failed'];
+    const flags = [true, false];
+    const seen = new Set<string>();
+
+    for (const socketStatus of sockets) {
+      for (const health of healths) {
+        for (const hasProducer of flags) {
+          for (const audioHasConnected of flags) {
+            for (const isMuted of flags) {
+              for (const handingOver of flags) {
+                const link = resolveLinkState({
+                  socketStatus,
+                  hasConnected: true,
+                  mediaHealth: studioMediaHealth(health, hasProducer),
+                  stats: null,
+                  mediaWanted: true,
+                  audioHasConnected,
+                });
+                const state = broadcastState({ ...base, hasProducer, isMuted, handingOver });
+                const badge = studioBadge(state, link);
+                const onAir = /^On air/.test(badge.label);
+
+                expect(onAir).toBe(isAudioConnected(link));
+                expect(badge.live).toBe(onAir);
+                seen.add(`${badge.label} | ${linkLabel(link)}`);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    expect([...seen].sort()).toEqual([
+      'Going live… | Connecting…',
+      'Off air | Connection lost',
+      'On air | Connected',
+      'On air · muted | Connected',
+      'Reconnecting… | Reconnecting…',
+    ]);
   });
 });
 

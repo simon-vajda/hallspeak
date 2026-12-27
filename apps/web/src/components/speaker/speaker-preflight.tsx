@@ -97,7 +97,7 @@ export function SpeakerPreflight({
         <StudioTitle
           eventName={eventName}
           name={channel.name}
-          badge={studioBadge('pre-flight', true)}
+          badge={studioBadge('pre-flight', link)}
         />
 
         <div className="mt-6 flex flex-1 flex-col gap-4 lg:mt-8 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5.5">

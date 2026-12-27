@@ -5,7 +5,7 @@ import type {
   AnchoredRow,
 } from '@hallspeak/client-core/channel';
 import { type ChannelStatusEntry, rollbackMutedAfterFailure } from '@hallspeak/client-core/channel';
-import { isLinkUp, useLinkState } from '@hallspeak/client-core/media';
+import { isAudioConnected, isLinkUp, useLinkState } from '@hallspeak/client-core/media';
 import type { AnchoredHandover, SocketClient, SocketStatus } from '@hallspeak/client-core/socket';
 import type { components } from '@hallspeak/contract/openapi';
 import type { AiTextStatus, StudioSettings } from '@hallspeak/contract/socket';
@@ -31,6 +31,7 @@ import {
   onReconnect,
   preflightAction,
   producerDrop,
+  studioMediaHealth,
   studioMute,
 } from './speaker-studio-state';
 
@@ -40,8 +41,8 @@ type PublicChannel = components['schemas']['PublicChannel'];
 const SIGNAL_POLL_MS = 200;
 
 /**
- * On air means a producer exists, never that the button was pressed: the badge must not
- * claim anyone is hearing this microphone before the server has the audio.
+ * On air means a producer exists and its audio path is connected, never that the button was
+ * pressed: the server accepts a producer before any audio can reach it.
  */
 export function SpeakerStudio({
   eventName,
@@ -123,20 +124,20 @@ export function SpeakerStudio({
   const { preferences, setPreferences } = useAudioPreferences();
   const mic = useMicCapture(preferences);
   const media = useMedia(socket);
+  const hasProducer = media.state.producerId !== null;
   const link = useLinkState({
     socketStatus: status,
     hasConnected,
-    mediaHealth: media.health,
+    mediaHealth: studioMediaHealth(media.health, hasProducer),
     stats: media.stats,
     // True from the press onwards: the studio only shows the line once it is broadcasting.
-    mediaWanted: goLivePressed || media.state.producerId !== null,
+    mediaWanted: goLivePressed || hasProducer,
   });
   const channelStatusRef = useRef(channelStatus);
   channelStatusRef.current = channelStatus;
   const mediaStateRef = useRef(media.state);
   mediaStateRef.current = media.state;
 
-  const hasProducer = media.state.producerId !== null;
   const mute = studioMute({
     linkUp: isLinkUp(link),
     producerId: media.state.producerId,
@@ -564,6 +565,7 @@ export function SpeakerStudio({
         reportResolution={reportResolution}
         reportsKnown={reportsKnown}
         state={state}
+        muted={isMuted}
         link={link}
         handoverPending={handoverKnown && handover?.role === 'live' && handover.pending}
         handoverExpiresAt={handover?.expiresAt ?? null}

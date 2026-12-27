@@ -4,12 +4,14 @@
  */
 
 import type { ChannelStatusEntry } from '@hallspeak/client-core/channel';
+import { isAudioConnected, type LinkState, type MediaHealth } from '@hallspeak/client-core/media';
 import type { AnchoredHandover } from '@hallspeak/client-core/socket';
 import { SocketError, type StudioSettings } from '@hallspeak/contract/socket';
 
 /**
- * `live` is derived from a producer existing, never set optimistically on the click: the
- * screen must not say On air before the server has one.
+ * `live` is derived from a producer existing, never set optimistically on the click. It says
+ * what the server has accepted, not that audio reaches it: `studioBadge` reads On air only
+ * once the link has connected as well.
  *
  * `handing-over` is still transmitting: the outgoing interpreter keeps the air until the
  * incoming producer exists, so nothing goes silent in the swap.
@@ -51,7 +53,7 @@ export function broadcastState(input: BroadcastInput): BroadcastState {
   return input.isMuted ? 'muted' : 'live';
 }
 
-/** Only this state has audio reaching anyone; every claim in the copy hangs off it. */
+/** The one state whose producer is neither missing, muted nor on its way out. */
 export function isBroadcasting(state: BroadcastState): boolean {
   return state === 'live';
 }
@@ -82,24 +84,36 @@ const BADGE_LABEL: Record<BroadcastState, string> = {
 };
 
 /**
- * This studio's state and nothing else: a colleague on the channel is an alert above the title,
- * never a badge that reads as this studio being live. A producer held locally while signalling
- * is down is not reaching anyone, so it falls back to the pre-producer wording.
+ * The media health the studio reports. A transport kept from an earlier broadcast is already
+ * connected while the next producer is still being requested, and nothing is sent until then.
  */
-export function studioBadge(state: BroadcastState, linkUp: boolean): StudioBadge {
-  const hasProducer = state === 'live' || state === 'muted' || state === 'handing-over';
-  const live = hasProducer && linkUp;
-  return {
-    label: hasProducer && !live ? BADGE_LABEL.connecting : BADGE_LABEL[state],
-    live,
-    showDot: state !== 'pre-flight' && state !== 'displaced',
-  };
+export function studioMediaHealth(health: MediaHealth, hasProducer: boolean): MediaHealth {
+  return health === 'connected' && !hasProducer ? 'connecting' : health;
 }
 
 /**
- * How long a broadcast survives a link the client cannot re-establish. Socket.IO retries
- * forever, so without a deadline the studio sits on `Reconnecting…` with nothing behind it;
- * the same 30 seconds the listener holds for a dropped producer.
+ * This studio's state and nothing else: a colleague on the channel is an alert above the title,
+ * never a badge that reads as this studio being live. The server accepts a producer before any
+ * audio path exists, so On air waits for the link, and the badge names what the connection
+ * line below it names.
+ */
+export function studioBadge(state: BroadcastState, link: LinkState): StudioBadge {
+  if (state === 'pre-flight' || state === 'displaced' || link.kind === 'lost') {
+    return { label: BADGE_LABEL['pre-flight'], live: false, showDot: false };
+  }
+  if (link.kind === 'reconnecting') {
+    return { label: 'Reconnecting…', live: false, showDot: true };
+  }
+  if (state === 'connecting' || !isAudioConnected(link)) {
+    return { label: BADGE_LABEL.connecting, live: false, showDot: true };
+  }
+  return { label: BADGE_LABEL[state], live: true, showDot: true };
+}
+
+/**
+ * How long a broadcast survives without connected audio, whether it never arrived or was lost.
+ * Socket.IO retries forever, so without a deadline the studio sits on `Reconnecting…` with
+ * nothing behind it; the same 30 seconds the listener holds for a dropped producer.
  */
 export const LINK_DROP_GRACE_MS = 30_000;
 
