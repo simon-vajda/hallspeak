@@ -201,6 +201,8 @@ export interface StudioMuteInput {
   channelStatus: ChannelStatusEntry | undefined;
   /** What the interpreter last pressed. */
   localMuted: boolean;
+  /** A press the server has not answered yet, so its snapshot still shows the state before it. */
+  requestPending: boolean;
 }
 
 export interface StudioMute {
@@ -232,9 +234,14 @@ export function studioMute(input: StudioMuteInput): StudioMute {
   if (ownMuted === localMuted) {
     return { muted: localMuted, settles: true, resend: false };
   }
-  return input.settledProducerId === producerId
-    ? { muted: ownMuted, settles: false, resend: false }
-    : { muted: localMuted, settles: false, resend: true };
+  if (input.settledProducerId !== producerId) {
+    return { muted: localMuted, settles: false, resend: true };
+  }
+  return {
+    muted: input.requestPending ? localMuted : ownMuted,
+    settles: false,
+    resend: false,
+  };
 }
 
 /** The handover snapshot as the studio holds it, with the flag saying it has been heard. */

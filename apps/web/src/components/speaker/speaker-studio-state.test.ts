@@ -411,7 +411,21 @@ describe('studioMute', () => {
     settledProducerId: 'own',
     channelStatus: status(),
     localMuted: false,
+    requestPending: false,
   };
+
+  it('shows a press at once, before the server has answered it', () => {
+    for (const localMuted of [true, false]) {
+      expect(
+        studioMute({
+          ...settled,
+          localMuted,
+          requestPending: true,
+          channelStatus: status({ muted: !localMuted }),
+        }),
+      ).toEqual({ muted: localMuted, settles: false, resend: false });
+    }
+  });
 
   it('uses the local state without a producer, whatever a colleague did', () => {
     expect(

@@ -109,6 +109,7 @@ export function SpeakerStudio({
   const [lastEnd, setLastEnd] = useState<BroadcastEnd | null>(null);
   const [failure, setFailure] = useState<BroadcastFailure | null>(null);
   const [settledProducerId, setSettledProducerId] = useState<string | null>(null);
+  const [pendingMutes, setPendingMutes] = useState(0);
   // This studio's own confirm or forced departure, covering the gap before the server
   // answers; the snapshot takes over as soon as one arrives.
   const [confirmedHandover, setConfirmedHandover] = useState(false);
@@ -147,6 +148,7 @@ export function SpeakerStudio({
     settledProducerId,
     channelStatus,
     localMuted,
+    requestPending: pendingMutes > 0,
   });
   const isMuted = mute.muted;
   const handingOver = isHandingOver({
@@ -216,6 +218,11 @@ export function SpeakerStudio({
       // A reset landed mid-negotiation; its own renegotiation takes over from here.
       if (!isSuperseded(cause)) {
         logError('media: could not go live', cause);
+        // Recorded so that a first start is tried again like a restart. An end already recorded
+        // stands, so a deliberate one is never overruled.
+        setLastEnd(
+          (previous) => previous ?? { reason: 'dropped', muted: effectiveMutedRef.current },
+        );
       }
       return false;
     }
@@ -237,10 +244,12 @@ export function SpeakerStudio({
     (muted: boolean) => {
       const requestRevision = channelStatusRef.current?.revision ?? 0;
       const { generation, producerId } = mediaStateRef.current;
-      void setProducerPaused(muted).catch((cause) => {
+      setPendingMutes((count) => count + 1);
+      const request = setProducerPaused(muted).catch((cause) => {
         // An incoming interpreter's mute is refused until the claim moves. It holds locally,
-        // and is sent again once the channel names this producer.
-        if (isClaimMoved(cause)) {
+        // and is sent again once the channel names this producer. Without a socket the request
+        // only timed out, and the restart after the reconnect carries the state.
+        if (isClaimMoved(cause) || !socket?.connected) {
           return;
         }
         const status = channelStatusRef.current;
@@ -255,8 +264,9 @@ export function SpeakerStudio({
         updateDropMute(rollbackMuted);
         logError('media: could not change mute', cause);
       });
+      void request.finally(() => setPendingMutes((count) => count - 1));
     },
-    [setProducerPaused, setLocalProducerPaused, setEffectiveMuted, updateDropMute],
+    [socket, setProducerPaused, setLocalProducerPaused, setEffectiveMuted, updateDropMute],
   );
 
   const ownProducerId = media.state.producerId;
