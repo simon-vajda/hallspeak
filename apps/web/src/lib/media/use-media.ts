@@ -579,7 +579,6 @@ export function useMedia(socket: SocketClient | null) {
         active.producer = producer;
         setState((prev) => producerOpened(prev, producer.id));
 
-        // The mute may have changed while the request was in flight.
         const paused = isMuted();
         if (paused) {
           producer.pause();

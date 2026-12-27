@@ -140,8 +140,9 @@ export function SpeakerStudio({
   const mediaStateRef = useRef(media.state);
   mediaStateRef.current = media.state;
 
+  const linkUp = isLinkUp(link);
   const mute = studioMute({
-    linkUp: isLinkUp(link),
+    linkUp,
     producerId: media.state.producerId,
     settledProducerId,
     channelStatus,
@@ -228,6 +229,10 @@ export function SpeakerStudio({
     }
   }, [hasProducer, outputTrack, localMuted]);
 
+  const updateDropMute = useCallback((muted: boolean) => {
+    setLastEnd((previous) => (previous?.reason === 'dropped' ? { ...previous, muted } : previous));
+  }, []);
+
   const sendMute = useCallback(
     (muted: boolean) => {
       const requestRevision = channelStatusRef.current?.revision ?? 0;
@@ -247,13 +252,11 @@ export function SpeakerStudio({
           return;
         }
         setEffectiveMuted(rollbackMuted);
-        setLastEnd((previous) =>
-          previous?.reason === 'dropped' ? { ...previous, muted: rollbackMuted } : previous,
-        );
+        updateDropMute(rollbackMuted);
         logError('media: could not change mute', cause);
       });
     },
-    [setProducerPaused, setLocalProducerPaused, setEffectiveMuted],
+    [setProducerPaused, setLocalProducerPaused, setEffectiveMuted, updateDropMute],
   );
 
   const ownProducerId = media.state.producerId;
@@ -324,7 +327,6 @@ export function SpeakerStudio({
     [setEffectiveMuted, stopProducing],
   );
 
-  const linkUp = isLinkUp(link);
   const audioConnected = isAudioConnected(link);
   const failureRef = useRef<BroadcastFailure>({ audioHadConnected: false, socketConnected: false });
   useEffect(() => {
@@ -387,8 +389,6 @@ export function SpeakerStudio({
     }
   }, [status, goLivePressed, lastEnd]);
 
-  // Replacing a dead transport takes the producer without touching the socket, so neither of
-  // the two records above sees it.
   const hadProducer = useRef(false);
   useEffect(() => {
     const drop = producerDrop({
@@ -593,9 +593,7 @@ export function SpeakerStudio({
         onToggleMute={() => {
           const next = !isMuted;
           setEffectiveMuted(next);
-          setLastEnd((previous) =>
-            previous?.reason === 'dropped' ? { ...previous, muted: next } : previous,
-          );
+          updateDropMute(next);
           sendMute(next);
         }}
         // Recorded before the close, so the reconnect effect cannot read it as a drop.

@@ -53,7 +53,6 @@ export function broadcastState(input: BroadcastInput): BroadcastState {
   return input.isMuted ? 'muted' : 'live';
 }
 
-/** The one state whose producer is neither missing, muted nor on its way out. */
 export function isBroadcasting(state: BroadcastState): boolean {
   return state === 'live';
 }
