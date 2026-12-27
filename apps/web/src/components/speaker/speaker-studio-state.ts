@@ -3,6 +3,7 @@
  * browser.
  */
 
+import type { ChannelStatusEntry } from '@hallspeak/client-core/channel';
 import type { AnchoredHandover } from '@hallspeak/client-core/socket';
 import { SocketError, type StudioSettings } from '@hallspeak/contract/socket';
 
@@ -105,6 +106,28 @@ export const LINK_DROP_GRACE_MS = 30_000;
 /** Why the last broadcast stopped, including the state a dropped producer must restore. */
 export type BroadcastEnd = { reason: 'deliberate' } | { reason: 'dropped'; muted: boolean };
 
+export interface ProducerDropInput {
+  hadProducer: boolean;
+  hasProducer: boolean;
+  goLivePressed: boolean;
+  lastEnd: BroadcastEnd | null;
+  displaced: boolean;
+  muted: boolean;
+}
+
+/**
+ * A producer that disappears while its broadcast is still wanted is a drop, whatever took it:
+ * replacing a dead transport does, and the socket stays up throughout. Null when there is
+ * nothing to record.
+ */
+export function producerDrop(input: ProducerDropInput): BroadcastEnd | null {
+  const gone = input.hadProducer && !input.hasProducer;
+  if (!gone || !input.goLivePressed || input.displaced || input.lastEnd !== null) {
+    return null;
+  }
+  return { reason: 'dropped', muted: input.muted };
+}
+
 export interface ReconnectInput {
   goLivePressed: boolean;
   lastEnd: BroadcastEnd | null;
@@ -154,6 +177,51 @@ export function onReconnect(input: ReconnectInput): ReconnectAction {
     return { type: 'none' };
   }
   return { type: 're-produce', paused: input.lastEnd.muted };
+}
+
+export interface StudioMuteInput {
+  linkUp: boolean;
+  /** This studio's own producer. */
+  producerId: string | null;
+  /** The producer whose first snapshot has already agreed with this studio. */
+  settledProducerId: string | null;
+  channelStatus: ChannelStatusEntry | undefined;
+  /** What the interpreter last pressed. */
+  localMuted: boolean;
+}
+
+export interface StudioMute {
+  muted: boolean;
+  /** The server's snapshot now agrees with this studio, so later ones may be followed. */
+  settles: boolean;
+  /** The server holds this studio's producer in the other state and has to be told again. */
+  resend: boolean;
+}
+
+/**
+ * Which mute state to show. The server's counts only on a working link and only for this
+ * studio's own producer: during a swap the channel still names the colleague's, and a snapshot
+ * from before the socket dropped describes a channel nobody is updating.
+ *
+ * The first snapshot naming this producer may predate a press made while it was opening, and
+ * the server refuses an incoming studio's mute until the claim moves. So a disagreement there
+ * is the server being behind, not news.
+ */
+export function studioMute(input: StudioMuteInput): StudioMute {
+  const { channelStatus: status, localMuted, producerId } = input;
+  const ownMuted =
+    input.linkUp && producerId !== null && status?.online && status.producerId === producerId
+      ? status.muted
+      : null;
+  if (ownMuted === null) {
+    return { muted: localMuted, settles: false, resend: false };
+  }
+  if (ownMuted === localMuted) {
+    return { muted: localMuted, settles: true, resend: false };
+  }
+  return input.settledProducerId === producerId
+    ? { muted: ownMuted, settles: false, resend: false }
+    : { muted: localMuted, settles: false, resend: true };
 }
 
 /** The handover snapshot as the studio holds it, with the flag saying it has been heard. */

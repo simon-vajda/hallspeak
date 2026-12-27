@@ -30,6 +30,8 @@ import {
   LINK_DROP_GRACE_MS,
   onReconnect,
   preflightAction,
+  producerDrop,
+  studioMute,
 } from './speaker-studio-state';
 
 type PublicChannel = components['schemas']['PublicChannel'];
@@ -103,6 +105,7 @@ export function SpeakerStudio({
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [displaced, setDisplaced] = useState(false);
   const [lastEnd, setLastEnd] = useState<BroadcastEnd | null>(null);
+  const [settledProducerId, setSettledProducerId] = useState<string | null>(null);
   // This studio's own confirm or forced departure, covering the gap before the server
   // answers; the snapshot takes over as soon as one arrives.
   const [confirmedHandover, setConfirmedHandover] = useState(false);
@@ -130,16 +133,18 @@ export function SpeakerStudio({
   });
   const channelStatusRef = useRef(channelStatus);
   channelStatusRef.current = channelStatus;
+  const mediaStateRef = useRef(media.state);
+  mediaStateRef.current = media.state;
 
   const hasProducer = media.state.producerId !== null;
-  // The server snapshot wins only while the link is up. A snapshot that arrived before the
-  // socket dropped describes a channel nobody is updating any more, and preferring it would
-  // hide the interpreter's own mute back behind a stale `On air` — the one thing they pressed
-  // the target to stop.
-  const isMuted =
-    isLinkUp(link) && channelStatus?.online && channelStatus.muted !== null
-      ? channelStatus.muted
-      : localMuted;
+  const mute = studioMute({
+    linkUp: isLinkUp(link),
+    producerId: media.state.producerId,
+    settledProducerId,
+    channelStatus,
+    localMuted,
+  });
+  const isMuted = mute.muted;
   const handingOver = isHandingOver({
     handoverKnown,
     handover,
@@ -157,7 +162,14 @@ export function SpeakerStudio({
   // Destructured, not the whole hook result: `media` is a fresh object every render, so
   // closing over it would churn this callback's identity and re-fire the effect below on
   // every render rather than when its guards actually change.
-  const { startProducing, replaceProducerTrack, abandonProducer } = media;
+  const {
+    prepareSend,
+    startProducing,
+    replaceProducerTrack,
+    abandonProducer,
+    setProducerPaused,
+    setLocalProducerPaused,
+  } = media;
   // What the producer is currently transmitting, so a capture rebuild is detectable.
   const producedTrack = useRef<MediaStreamTrack | null>(null);
 
@@ -177,29 +189,81 @@ export function SpeakerStudio({
     setLastEnd(null);
   }, [abandonProducer, setEffectiveMuted]);
 
-  const produce = useCallback(
-    async (paused: boolean) => {
-      if (!outputTrack) {
-        return;
+  /** Resolves to whether a producer is open, so a failed restart can be told from a done one. */
+  const produce = useCallback(async (): Promise<boolean> => {
+    if (!outputTrack) {
+      return false;
+    }
+    try {
+      const producer = await startProducing(
+        channel.slug,
+        outputTrack,
+        () => effectiveMutedRef.current,
+      );
+      // An already open producer may carry an earlier track than the one asked for.
+      producedTrack.current = producer.track;
+      return !producer.closed;
+    } catch (cause) {
+      // The channel moved on while this was in flight, so there is nothing to retry here.
+      if (isClaimMoved(cause)) {
+        returnToPreflight();
+        return false;
       }
-      try {
-        const producer = await startProducing(channel.slug, outputTrack, paused);
-        // An already open producer may carry an earlier track than the one asked for.
-        producedTrack.current = producer.track;
-      } catch (cause) {
-        // The channel moved on while this was in flight, so there is nothing to retry here.
+      // A reset landed mid-negotiation; its own renegotiation takes over from here.
+      if (!isSuperseded(cause)) {
+        logError('media: could not go live', cause);
+      }
+      return false;
+    }
+  }, [startProducing, outputTrack, channel.slug, returnToPreflight]);
+
+  // With no producer to pause, the track carries the mute, so a press takes effect at once and
+  // a microphone opened in between cannot arrive unmuted.
+  useEffect(() => {
+    if (!hasProducer && outputTrack) {
+      outputTrack.enabled = !localMuted;
+    }
+  }, [hasProducer, outputTrack, localMuted]);
+
+  const sendMute = useCallback(
+    (muted: boolean) => {
+      const requestRevision = channelStatusRef.current?.revision ?? 0;
+      const { generation, producerId } = mediaStateRef.current;
+      void setProducerPaused(muted).catch((cause) => {
+        // An incoming interpreter's mute is refused until the claim moves. It holds locally,
+        // and is sent again once the channel names this producer.
         if (isClaimMoved(cause)) {
-          returnToPreflight();
           return;
         }
-        // A reset landed mid-negotiation; its own renegotiation takes over from here.
-        if (!isSuperseded(cause)) {
-          logError('media: could not go live', cause);
+        const status = channelStatusRef.current;
+        const rollbackMuted = rollbackMutedAfterFailure({
+          requestRevision,
+          current: status?.producerId === producerId ? status : undefined,
+        });
+        if (!setLocalProducerPaused(rollbackMuted, { generation, producerId })) {
+          return;
         }
-      }
+        setEffectiveMuted(rollbackMuted);
+        setLastEnd((previous) =>
+          previous?.reason === 'dropped' ? { ...previous, muted: rollbackMuted } : previous,
+        );
+        logError('media: could not change mute', cause);
+      });
     },
-    [startProducing, outputTrack, channel.slug, returnToPreflight],
+    [setProducerPaused, setLocalProducerPaused, setEffectiveMuted],
   );
+
+  const ownProducerId = media.state.producerId;
+  useEffect(() => {
+    if (mute.settles) {
+      setSettledProducerId(ownProducerId);
+    }
+  }, [mute.settles, ownProducerId]);
+  useEffect(() => {
+    if (mute.resend) {
+      sendMute(effectiveMutedRef.current);
+    }
+  }, [mute.resend, sendMute]);
 
   /**
    * Anything that re-opens the microphone rebuilds the capture graph and closes the
@@ -308,12 +372,35 @@ export function SpeakerStudio({
     }
   }, [status, goLivePressed, lastEnd]);
 
+  // Replacing a dead transport takes the producer without touching the socket, so neither of
+  // the two records above sees it.
+  const hadProducer = useRef(false);
+  useEffect(() => {
+    const drop = producerDrop({
+      hadProducer: hadProducer.current,
+      hasProducer,
+      goLivePressed,
+      lastEnd,
+      displaced,
+      muted: effectiveMutedRef.current,
+    });
+    hadProducer.current = hasProducer;
+    if (drop) {
+      setLastEnd(drop);
+    }
+  }, [hasProducer, goLivePressed, lastEnd, displaced]);
+
   /**
    * After an involuntary drop the client rebuilds and re-produces in the same mute state.
    * After a deliberate end it does nothing — a broadcast somebody chose to stop must not
    * restart itself because the Wi-Fi blinked. A granted handover arrives here too: the
    * server hands this studio the channel and the same path puts it on air.
+   *
+   * A restart that failed leaves its drop recorded, and each transport rebuilt after it moves
+   * the generation, which is what runs this again.
    */
+  const { generation } = media.state;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: nothing reads `generation` on purpose, as above
   useEffect(() => {
     if (status !== 'connected' || hasProducer || !outputTrack) {
       return;
@@ -333,22 +420,21 @@ export function SpeakerStudio({
       return;
     }
 
-    // A grant reaches a studio that never pressed anything, so the on-air screen and its
-    // elapsed time start here rather than at a press that did not happen.
-    setGoLivePressed(true);
-    setStartedAt((previous) => previous ?? Date.now());
-
-    let cancelled = false;
-    void produce(action.paused).then(() => {
-      if (cancelled) {
-        return;
-      }
+    // A grant reaches a studio that never pressed anything, so what a press does happens here,
+    // and only on the first run: a later one would close the transport this one is opening.
+    if (!goLivePressed) {
+      prepareSend();
       setEffectiveMuted(action.paused);
       setLastEnd(null);
+      setGoLivePressed(true);
+      setStartedAt(Date.now());
+    }
+
+    void produce().then((opened) => {
+      if (opened) {
+        setLastEnd(null);
+      }
     });
-    return () => {
-      cancelled = true;
-    };
   }, [
     status,
     hasProducer,
@@ -358,7 +444,9 @@ export function SpeakerStudio({
     displaced,
     handoverKnown,
     handover,
+    generation,
     produce,
+    prepareSend,
     returnToPreflight,
     setEffectiveMuted,
   ]);
@@ -487,28 +575,11 @@ export function SpeakerStudio({
         }}
         onToggleMute={() => {
           const next = !isMuted;
-          const requestRevision = channelStatus?.revision ?? 0;
-          const producerControl = {
-            generation: media.state.generation,
-            producerId: media.state.producerId,
-          };
           setEffectiveMuted(next);
-          // `lastEnd` recorded the mute state at drop time, before this press existed. The
-          // reconnect re-produces from it, so a mute pressed during the outage has to land
-          // here too or coming back would put the interpreter on air against their last word.
-          setLastEnd((previous) => (previous ? { ...previous, muted: next } : previous));
-          void media.setProducerPaused(next).catch((cause) => {
-            const rollbackMuted = rollbackMutedAfterFailure({
-              requestRevision,
-              current: channelStatusRef.current,
-            });
-            if (!media.setLocalProducerPaused(rollbackMuted, producerControl)) {
-              return;
-            }
-            setEffectiveMuted(rollbackMuted);
-            setLastEnd((previous) => (previous ? { ...previous, muted: rollbackMuted } : previous));
-            logError('media: could not change mute', cause);
-          });
+          setLastEnd((previous) =>
+            previous?.reason === 'dropped' ? { ...previous, muted: next } : previous,
+          );
+          sendMute(next);
         }}
         // Recorded before the close, so the reconnect effect cannot read it as a drop.
         onEnd={() => endBroadcast({ reason: 'deliberate' })}
@@ -538,11 +609,12 @@ export function SpeakerStudio({
       onPreferencesChange={setPreferences}
       canGoLive={canGoLive}
       onGoLive={() => {
+        prepareSend();
         setEffectiveMuted(false);
         setGoLivePressed(true);
         setLastEnd(null);
         setStartedAt(Date.now());
-        void produce(false);
+        void produce();
       }}
       link={link}
     />

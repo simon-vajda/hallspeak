@@ -1,3 +1,4 @@
+import type { ChannelStatusEntry } from '@hallspeak/client-core/channel';
 import type { AnchoredHandover } from '@hallspeak/client-core/socket';
 import { SocketError } from '@hallspeak/contract/socket';
 import { describe, expect, it } from 'vitest';
@@ -13,7 +14,9 @@ import {
   isHandingOver,
   onReconnect,
   preflightAction,
+  producerDrop,
   studioBadge,
+  studioMute,
 } from './speaker-studio-state';
 
 const base: BroadcastInput = {
@@ -138,6 +141,58 @@ describe('onReconnect', () => {
         handover: undefined,
       }),
     ).toEqual({ type: 'none' });
+  });
+});
+
+describe('producerDrop', () => {
+  const gone = {
+    hadProducer: true,
+    hasProducer: false,
+    goLivePressed: true,
+    lastEnd: null,
+    displaced: false,
+    muted: false,
+  };
+
+  it('records a producer that disappeared from a wanted broadcast, in its mute state', () => {
+    for (const muted of [true, false]) {
+      expect(producerDrop({ ...gone, muted })).toEqual({ reason: 'dropped', muted });
+    }
+  });
+
+  it('leads to a restart in the same mute state', () => {
+    for (const muted of [true, false]) {
+      expect(
+        onReconnect({
+          goLivePressed: true,
+          lastEnd: producerDrop({ ...gone, muted }),
+          displaced: false,
+          handoverKnown: true,
+          handover: held({ holder: 'self', role: 'live' }),
+        }),
+      ).toEqual({ type: 're-produce', paused: muted });
+    }
+  });
+
+  it('records nothing on a first Go live, which has no producer yet', () => {
+    expect(producerDrop({ ...gone, hadProducer: false })).toBeNull();
+  });
+
+  it('records nothing while the producer is still there', () => {
+    expect(producerDrop({ ...gone, hasProducer: true })).toBeNull();
+  });
+
+  it('records nothing once the broadcast is over, however it ended', () => {
+    expect(producerDrop({ ...gone, lastEnd: { reason: 'deliberate' } })).toBeNull();
+    expect(producerDrop({ ...gone, displaced: true })).toBeNull();
+    // A completed handover returns to pre-flight in the same update that drops the producer.
+    expect(producerDrop({ ...gone, goLivePressed: false })).toBeNull();
+  });
+
+  it('leaves a drop that is already recorded alone', () => {
+    expect(
+      producerDrop({ ...gone, lastEnd: { reason: 'dropped', muted: true }, muted: false }),
+    ).toBeNull();
   });
 });
 
@@ -330,6 +385,86 @@ describe('onReconnect with a handover snapshot', () => {
         handover: undefined,
       }),
     ).toEqual({ type: 're-produce', paused: true });
+  });
+});
+
+describe('studioMute', () => {
+  const status = (over: Partial<ChannelStatusEntry> = {}): ChannelStatusEntry => ({
+    online: true,
+    muted: false,
+    producerId: 'own',
+    incomingProducerId: null,
+    revision: 1,
+    ...over,
+  });
+  const settled = {
+    linkUp: true,
+    producerId: 'own',
+    settledProducerId: 'own',
+    channelStatus: status(),
+    localMuted: false,
+  };
+
+  it('uses the local state without a producer, whatever a colleague did', () => {
+    expect(
+      studioMute({
+        ...settled,
+        producerId: null,
+        channelStatus: status({ producerId: 'colleague', muted: true }),
+      }).muted,
+    ).toBe(false);
+  });
+
+  it("uses the local state while the channel still names the colleague's producer", () => {
+    for (const localMuted of [true, false]) {
+      expect(
+        studioMute({
+          ...settled,
+          settledProducerId: null,
+          localMuted,
+          channelStatus: status({
+            producerId: 'colleague',
+            incomingProducerId: 'own',
+            muted: !localMuted,
+          }),
+        }),
+      ).toEqual({ muted: localMuted, settles: false, resend: false });
+    }
+  });
+
+  it('follows the server for its own producer on a working link', () => {
+    expect(studioMute({ ...settled, channelStatus: status({ muted: true }) }).muted).toBe(true);
+  });
+
+  it('keeps and resends the local state when the first snapshot of its producer disagrees', () => {
+    for (const localMuted of [true, false]) {
+      expect(
+        studioMute({
+          ...settled,
+          settledProducerId: null,
+          localMuted,
+          channelStatus: status({ muted: !localMuted }),
+        }),
+      ).toEqual({ muted: localMuted, settles: false, resend: true });
+    }
+  });
+
+  it('settles on the first snapshot that agrees', () => {
+    expect(studioMute({ ...settled, settledProducerId: null })).toEqual({
+      muted: false,
+      settles: true,
+      resend: false,
+    });
+  });
+
+  it('prefers the local state while the link cannot be used', () => {
+    expect(studioMute({ ...settled, linkUp: false, localMuted: true }).muted).toBe(true);
+  });
+
+  it('uses the local state until the server has said anything', () => {
+    for (const channelStatus of [undefined, status({ muted: null })]) {
+      expect(studioMute({ ...settled, localMuted: true, channelStatus }).muted).toBe(true);
+    }
   });
 });
 

@@ -52,8 +52,9 @@ export async function openTransport(input: {
         errback(new Error('A send transport needs the channel it produces on.'));
         return;
       }
+      const paused = typeof appData.readPaused === 'function' && appData.readPaused() === true;
       input.api
-        .produce(slug, rtpParameters, appData.paused === true)
+        .produce(slug, rtpParameters, paused)
         .then(({ producerId }) => callback({ id: producerId }))
         .catch(errback);
     });

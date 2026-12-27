@@ -57,6 +57,17 @@ interface Session {
    * fact off the transport would hand every rebuild the long first-gather deadline.
    */
   iceConnectedOnce: Partial<Record<TransportDirection, boolean>>;
+  /**
+   * Bumped when the send direction is discarded for a fresh Go live. A recovery already under
+   * way for the discarded transport compares it after every await, and stops.
+   */
+  sendEpoch: number;
+}
+
+interface ProduceRequest {
+  /** The broadcast it was for has ended, so a producer it still opens must not be adopted. */
+  withdrawn: boolean;
+  promise: Promise<types.Producer> | null;
 }
 
 /**
@@ -83,18 +94,25 @@ export function useMedia(socket: SocketClient | null) {
   const previousSample = useRef<StatsSample | null>(null);
   const session = useRef<Session | null>(null);
   const pendingSession = useRef<Promise<Session> | null>(null);
-  const pendingProducer = useRef<Promise<types.Producer> | null>(null);
+  const pendingProducer = useRef<ProduceRequest | null>(null);
   // Held on the hook rather than on the session, because the first play of an event is
   // requested, and can be withdrawn, before any session exists.
   const [consumerRequests] = useState(() => createConsumerRequests<MediaStreamTrack>());
   const stateRef = useRef(state);
   stateRef.current = state;
 
+  const withdrawProduce = useCallback(() => {
+    if (pendingProducer.current) {
+      pendingProducer.current.withdrawn = true;
+      pendingProducer.current = null;
+    }
+  }, []);
+
   const releaseSession = useCallback(() => {
     const current = session.current;
     session.current = null;
     pendingSession.current = null;
-    pendingProducer.current = null;
+    withdrawProduce();
     consumerRequests.clear();
     if (!current) {
       return;
@@ -111,7 +129,7 @@ export function useMedia(socket: SocketClient | null) {
     for (const transport of Object.values(current.transports)) {
       transport?.close();
     }
-  }, [consumerRequests]);
+  }, [consumerRequests, withdrawProduce]);
 
   useEffect(() => {
     if (!socket) {
@@ -226,6 +244,7 @@ export function useMedia(socket: SocketClient | null) {
           iceRecoveryAttempts: {},
           iceRecoveryTimers: {},
           iceConnectedOnce: {},
+          sendEpoch: 0,
         };
         session.current = created;
         setState((prev) => ({ ...prev, deviceLoaded: true }));
@@ -286,9 +305,19 @@ export function useMedia(socket: SocketClient | null) {
       if (!isCurrent(stateRef.current, generation) || session.current !== active) {
         delete active.pendingTransports[direction];
         transport.close();
+        // The same socket still holds it on the server, which permits one transport per
+        // direction and would refuse the next create.
+        if (session.current === active) {
+          void signalling(socket)
+            .closeTransport(transport.id)
+            .catch(() => {});
+        }
         throw new Error(SUPERSEDED);
       }
 
+      const epoch = active.sendEpoch;
+      const isDiscarded = () =>
+        session.current !== active || (direction === 'send' && active.sendEpoch !== epoch);
       let gaveUp = false;
 
       /**
@@ -321,15 +350,18 @@ export function useMedia(socket: SocketClient | null) {
           // offered either. A refused `createTransport` is at least loud and retryable, and
           // a socket that never comes back voids this state wholesale on its next connect.
           logError('media: could not release the transport server-side', cause);
-        } finally {
-          // Renegotiating, not in trouble. Left at `trouble` the link reads as down, `online`
-          // is false, and the effects that would open the replacement decline to — the
-          // rebuild would tear the transport down and nothing would ever ask for another.
-          setHealth('connecting');
-          setState((prev) => beginRebuild(prev, direction));
-          if (direction === 'recv') {
-            setConsumedProducers({});
-          }
+        }
+        // Whatever replaced this direction in the meantime owns its state now.
+        if (isDiscarded()) {
+          return;
+        }
+        // Renegotiating, not in trouble. Left at `trouble` the link reads as down, `online`
+        // is false, and the effects that would open the replacement decline to — the
+        // rebuild would tear the transport down and nothing would ever ask for another.
+        setHealth('connecting');
+        setState((prev) => beginRebuild(prev, direction));
+        if (direction === 'recv') {
+          setConsumedProducers({});
         }
       };
 
@@ -393,6 +425,9 @@ export function useMedia(socket: SocketClient | null) {
             // Snapshot before either recovery, not after: what ICE was working with is the
             // question, and a fresh attempt has not had time to nominate anything.
             await reportTransportPath(transport, direction);
+            if (isDiscarded()) {
+              throw new Error(SUPERSEDED);
+            }
             if (step === 'rebuild') {
               await rebuild();
               return;
@@ -446,22 +481,63 @@ export function useMedia(socket: SocketClient | null) {
     [consumerRequests, ensureSession, socket],
   );
 
+  /**
+   * Gives a new broadcast a send direction with nothing left over from the last one. Its
+   * recovery keeps running after a broadcast ends, so what is held here may be a transport that
+   * never connected, or no transport and a ladder already spent. A connected one is reused.
+   */
+  const prepareSend = useCallback(() => {
+    withdrawProduce();
+    const active = session.current;
+    const transport = active?.transports.send;
+    if (transport && !transport.closed && transport.connectionState === 'connected') {
+      return;
+    }
+    setHealth('connecting');
+    if (!active) {
+      return;
+    }
+
+    active.sendEpoch += 1;
+    clearTimeout(active.iceRecoveryTimers.send);
+    delete active.iceRecoveryTimers.send;
+    delete active.pendingIceRestarts.send;
+    delete active.iceRecoveryAttempts.send;
+    delete active.iceConnectedOnce.send;
+    if (!transport) {
+      return;
+    }
+
+    delete active.transports.send;
+    active.producer = undefined;
+    transport.close();
+    // The generation stays: the produce that follows in this same tick has already read it.
+    setState((prev) => ({ ...prev, sendTransportId: null, producerId: null }));
+    if (socket) {
+      // Not awaited: it reaches the server ahead of the create that follows.
+      void signalling(socket)
+        .closeTransport(transport.id)
+        .catch((cause) => logError('media: could not release the transport server-side', cause));
+    }
+  }, [socket, withdrawProduce]);
+
   const startProducing = useCallback(
-    async (slug: string, track: MediaStreamTrack, paused: boolean) => {
+    async (slug: string, track: MediaStreamTrack, isMuted: () => boolean) => {
       // Held on the hook rather than on the session: the first produce of a page runs before
       // any session exists, so a guard reading one would let a second caller through in
       // exactly the window where it opens the send transport.
-      const started = pendingProducer.current;
+      const started = pendingProducer.current?.promise;
       // Re-entering while the first produce is still in flight would close it and start
       // another, which the server broadcasts as the channel going offline and back on.
       if (started) {
         return started;
       }
 
+      const request: ProduceRequest = { withdrawn: false, promise: null };
       const produce = (async () => {
         const transport = await ensureTransport('send', slug);
         const active = session.current;
-        if (!active) {
+        if (!active || !socket || request.withdrawn) {
           throw new Error(SUPERSEDED);
         }
 
@@ -472,37 +548,72 @@ export function useMedia(socket: SocketClient | null) {
           return active.producer;
         }
 
-        // mediasoup-client forwards appData to the transport's produce callback, so the
-        // server creates its Producer paused before its opened status is published.
+        // mediasoup-client creates a producer paused when its track is disabled, and an earlier
+        // producer paused on this track leaves it so.
+        track.enabled = !isMuted();
+        let sentPaused = false;
+        // mediasoup-client forwards appData to the transport's produce callback, so the mute
+        // state is read as the request leaves and the server creates its Producer paused
+        // before its opened status is published.
         const producer = await transport.produce({
           track,
           ...PRODUCER_OPTIONS,
-          appData: { paused },
+          appData: {
+            readPaused: () => {
+              sentPaused = isMuted();
+              return sentPaused;
+            },
+          },
         });
-        // The server is already paused at this point; match the local sender before this
-        // Producer is exposed to the studio.
-        if (paused) {
-          producer.pause();
+
+        if (request.withdrawn || session.current !== active) {
+          producer.close();
+          if (session.current === active) {
+            void signalling(socket)
+              .closeProducer(producer.id)
+              .catch((cause) => logError('media: could not close an unwanted producer', cause));
+          }
+          throw new Error(SUPERSEDED);
         }
+
         active.producer = producer;
         setState((prev) => producerOpened(prev, producer.id));
+
+        // The mute may have changed while the request was in flight.
+        const paused = isMuted();
+        if (paused) {
+          producer.pause();
+        } else {
+          producer.resume();
+        }
+        if (paused !== sentPaused) {
+          const api = signalling(socket);
+          const correction = paused
+            ? api.pauseProducer(producer.id)
+            : api.resumeProducer(producer.id);
+          // Refused while a handover still names the outgoing interpreter; the studio sends its
+          // state again once the channel's status names this producer.
+          void correction.catch(() => {});
+        }
         return producer;
       })();
 
-      pendingProducer.current = produce;
+      request.promise = produce;
+      pendingProducer.current = request;
       void produce
         .catch(() => {})
         .finally(() => {
-          if (pendingProducer.current === produce) {
+          if (pendingProducer.current === request) {
             pendingProducer.current = null;
           }
         });
       return produce;
     },
-    [ensureTransport],
+    [ensureTransport, socket],
   );
 
   const stopProducing = useCallback(async () => {
+    withdrawProduce();
     const active = session.current;
     const producer = active?.producer;
     if (!active || !producer || !socket) {
@@ -512,7 +623,7 @@ export function useMedia(socket: SocketClient | null) {
     producer.close();
     setState(producerClosed);
     await signalling(socket).closeProducer(producer.id);
-  }, [socket]);
+  }, [socket, withdrawProduce]);
 
   /**
    * Drops the local sender without telling the server, for the one case where the Producer
@@ -520,6 +631,7 @@ export function useMedia(socket: SocketClient | null) {
    * `media:close-producer` here would close the channel the successor is already on.
    */
   const abandonProducer = useCallback(() => {
+    withdrawProduce();
     const active = session.current;
     const producer = active?.producer;
     if (!active || !producer) {
@@ -528,7 +640,7 @@ export function useMedia(socket: SocketClient | null) {
     active.producer = undefined;
     producer.close();
     setState(producerClosed);
-  }, []);
+  }, [withdrawProduce]);
 
   /**
    * Swaps what the producer transmits without renegotiating. Needed because the capture
@@ -736,6 +848,7 @@ export function useMedia(socket: SocketClient | null) {
     health,
     reconnectRecommended,
     stats,
+    prepareSend,
     startProducing,
     stopProducing,
     abandonProducer,
