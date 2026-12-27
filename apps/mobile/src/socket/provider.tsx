@@ -1,4 +1,11 @@
-import type { ChannelStatus, SentMap } from '@hallspeak/client-core/channel';
+import {
+  afterBroadcastEnded,
+  afterConnectionLost,
+  afterReportSent,
+  afterReportsResolved,
+  type ChannelStatus,
+  initialGuestReports,
+} from '@hallspeak/client-core/channel';
 import {
   initialMediaState,
   type MediaHealth,
@@ -29,7 +36,7 @@ import type { SystemAudio } from '@/audio/use-system-audio';
 import { useSystemAudio } from '@/audio/use-system-audio';
 import { useMedia } from '@/media/use-media';
 import { CLIENT_VERSION } from '@/version';
-import { type ChannelReports, resolveReports, sendReport } from './reports';
+import { type EventReports, resolveReports, sendReport } from './reports';
 import { type ServerCheck, serverCheck } from './server-check';
 import { useAppStateReconnect } from './use-app-state-reconnect';
 
@@ -65,10 +72,11 @@ export interface EventSocket {
   audio: SystemAudio;
   /**
    * Owned here rather than in the sheet, so closing and reopening it keeps the disable. The
-   * server scopes both the cooldown and resolution eligibility to one connection, so this
-   * clears whenever the connection does — a reconnect is a new one and carries neither.
+   * server scopes both the cooldown and resolution eligibility to one connection and channel,
+   * so this is kept per channel and clears whenever the connection does — a reconnect is a
+   * new one and carries neither.
    */
-  reports: ChannelReports;
+  reports: EventReports;
 }
 
 const IDLE: EventSocket = {
@@ -92,8 +100,7 @@ const IDLE: EventSocket = {
   },
   audio: { route: null, volume: 0 },
   reports: {
-    sent: {},
-    open: false,
+    byChannel: initialGuestReports,
     send: async () => ({ ok: false, message: 'No connection.' }),
     resolve: async () => ({ ok: false, message: 'No connection.' }),
   },
@@ -234,25 +241,31 @@ function EventConnectionProvider({
     ],
   );
 
-  const [sent, setSent] = useState<SentMap>({});
-  const [reportOpen, setReportOpen] = useState(false);
+  const [byChannel, setByChannel] = useState(initialGuestReports);
 
   // A reconnect is a new connection, which the server gives a fresh cooldown and no episode
   // to resolve. The sheet's own disable clears with it rather than outliving what it described.
   useEffect(() => {
     if (status !== 'connected') {
-      setSent({});
-      setReportOpen(false);
+      setByChannel(afterConnectionLost);
     }
   }, [status]);
+
+  // The server drops a channel's cooldown when its broadcast ends.
+  useEffect(() => {
+    for (const [slug, { reason }] of Object.entries(channelStatuses)) {
+      if (reason === 'ended') {
+        setByChannel((current) => afterBroadcastEnded(current, slug));
+      }
+    }
+  }, [channelStatuses]);
 
   const send = useCallback(
     async (slug: string, category: ReportCategory) => {
       const outcome = await sendReport(socket, slug, category);
 
       if (outcome.ok) {
-        setSent((current) => ({ ...current, [category]: Date.now() }));
-        setReportOpen(true);
+        setByChannel((current) => afterReportSent(current, slug, category, Date.now()));
       }
 
       return outcome;
@@ -268,7 +281,7 @@ function EventConnectionProvider({
       // of the categories this connection sent, so clearing them here would re-enable rows
       // it will still refuse.
       if (outcome.ok) {
-        setReportOpen(false);
+        setByChannel((current) => afterReportsResolved(current, slug));
       }
 
       return outcome;
@@ -276,10 +289,7 @@ function EventConnectionProvider({
     [socket],
   );
 
-  const reports = useMemo(
-    () => ({ sent, open: reportOpen, send, resolve }),
-    [sent, reportOpen, send, resolve],
-  );
+  const reports = useMemo(() => ({ byChannel, send, resolve }), [byChannel, send, resolve]);
 
   const audio = useSystemAudio();
 

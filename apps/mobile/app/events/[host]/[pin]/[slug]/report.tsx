@@ -1,4 +1,4 @@
-import { type ReportCategory, reportLabel } from '@hallspeak/client-core/channel';
+import { type ReportCategory, reportLabel, reportsFor } from '@hallspeak/client-core/channel';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -43,6 +43,7 @@ export default function ReportSheet() {
   const [send, setSend] = useState<SendState>(IDLE_SEND);
 
   const status = channelStatuses[slug];
+  const channelReports = reportsFor(reports.byChannel, slug);
   // The interpreter's mute is genuinely unknown until the socket reports it, and is never
   // rendered as unmuted; the level is the phone's own, which is the only one there now is.
   const check = selfCheck({
@@ -50,10 +51,10 @@ export default function ReportSheet() {
     muted: status?.muted ?? null,
     live: status?.online ?? false,
   });
-  const open = hasOpenReport(send, reports.open);
+  const open = hasOpenReport(send, channelReports.open);
 
   const rows = reportRows({
-    sent: reports.sent,
+    sent: channelReports.sent,
     pending: pendingCategory(send),
     // The server's own reason, carried onto the row that was pressed.
     failed: send.kind === 'refused' ? { category: send.category, message: send.message } : null,

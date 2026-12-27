@@ -1,4 +1,12 @@
 import {
+  afterBroadcastEnded,
+  afterConnectionLost,
+  afterReportSent,
+  afterReportsResolved,
+  type GuestReports,
+  initialGuestReports,
+} from '@hallspeak/client-core/channel';
+import {
   type SocketAuth,
   type SocketFactory,
   type SocketStatus,
@@ -14,14 +22,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import {
-  afterBroadcastEnded,
-  afterConnectionLost,
-  afterReportSent,
-  afterReportsResolved,
-  type GuestReports,
-  initialGuestReports,
-} from '@/lib/guest-reports';
 import { useMedia } from '@/lib/media/use-media';
 import { connectSocket } from '@/lib/socket';
 

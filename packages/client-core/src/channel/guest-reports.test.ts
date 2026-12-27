@@ -22,6 +22,19 @@ describe('guest reports', () => {
     expect(reportsFor(next, 'spanish')).toEqual({ sent: {}, open: false });
   });
 
+  it('keeps separate times for the same category on two channels', () => {
+    const sent = afterReportSent(
+      afterReportSent(initialGuestReports, 'english', 'silent', 1_000),
+      'spanish',
+      'silent',
+      2_000,
+    );
+    const next = afterReportsResolved(sent, 'english');
+
+    expect(reportsFor(next, 'english')).toEqual({ sent: { silent: 1_000 }, open: false });
+    expect(reportsFor(next, 'spanish')).toEqual({ sent: { silent: 2_000 }, open: true });
+  });
+
   it('closes the open report on resolve and keeps the sent times', () => {
     const next = afterReportsResolved(both, 'english');
 
