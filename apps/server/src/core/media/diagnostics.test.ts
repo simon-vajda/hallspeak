@@ -34,7 +34,9 @@ class FakeProducer {
   paused = false;
   constructor(private readonly bytes: number) {}
   async getStats() {
-    return [{ type: 'inbound-rtp', byteCount: this.bytes }];
+    return [
+      { type: 'inbound-rtp', bytesReceived: this.bytes } satisfies Partial<types.InboundRtpStats>,
+    ];
   }
 }
 
@@ -45,7 +47,9 @@ class FakeConsumer {
   paused = false;
   constructor(private readonly bytes: number) {}
   async getStats() {
-    return [{ type: 'outbound-rtp', byteCount: this.bytes }];
+    return [
+      { type: 'outbound-rtp', bytesSent: this.bytes } satisfies Partial<types.OutboundRtpStats>,
+    ];
   }
 }
 

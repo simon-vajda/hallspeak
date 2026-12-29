@@ -48,7 +48,6 @@ const twins = sources.map((candidate) => ({
   ...candidate,
   foundation: `${candidate.foundation}2`,
   priority: candidate.priority + lift,
-  ip: address,
   address,
 }));
 ```

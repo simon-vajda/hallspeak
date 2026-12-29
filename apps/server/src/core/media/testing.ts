@@ -116,7 +116,6 @@ class FakeTransport extends EventEmitter {
     {
       foundation: 'udpcandidate',
       priority: 1076302079,
-      ip: announcedByPool,
       address: announcedByPool,
       protocol: 'udp',
       port: 44400,
@@ -125,7 +124,6 @@ class FakeTransport extends EventEmitter {
     {
       foundation: 'tcpcandidate',
       priority: 1076302078,
-      ip: announcedByPool,
       address: announcedByPool,
       protocol: 'tcp',
       port: 44400,

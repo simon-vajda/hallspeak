@@ -72,9 +72,7 @@ export function augmentCandidates(
   candidates: types.IceCandidate[],
   address: string,
 ): types.IceCandidate[] {
-  const sources = candidates.filter(
-    (candidate) => candidate.address !== address && candidate.ip !== address,
-  );
+  const sources = candidates.filter((candidate) => candidate.address !== address);
   if (sources.length === 0) {
     return candidates;
   }
@@ -90,7 +88,6 @@ export function augmentCandidates(
     // A foundation is 1*32 ice-char (ALPHA / DIGIT / "+" / "/"), so no separator.
     foundation: `${candidate.foundation}2`,
     priority: candidate.priority + lift,
-    ip: address,
     address,
   }));
   return [...candidates, ...twins];
