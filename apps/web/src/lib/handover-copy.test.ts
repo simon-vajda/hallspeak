@@ -4,12 +4,16 @@ import {
   CANCEL_REQUEST,
   END_WITH_HANDOVER,
   formatCountdown,
+  GET_READY,
   HAND_OVER,
+  HANDED_OVER_NOTE,
+  HANDED_OVER_TITLE,
   HANDING_OVER_NOTE,
   HANDING_OVER_TITLE,
   HANDOVER_FAILED,
   HANDOVER_REQUEST_TITLE,
   handoverRequestNote,
+  listenToChannel,
   PREFLIGHT_CHECKING_NOTE,
   preflightActionLabel,
   preflightAlert,
@@ -40,6 +44,10 @@ const EVERY_STRING = [
   HANDING_OVER_NOTE,
   END_WITH_HANDOVER,
   HANDOVER_FAILED,
+  HANDED_OVER_TITLE,
+  HANDED_OVER_NOTE,
+  GET_READY,
+  listenToChannel('Español'),
 ];
 
 describe('handover copy', () => {
@@ -74,6 +82,10 @@ describe('handover copy', () => {
 
   it('gives each pre-flight action its own action label', () => {
     expect(new Set(ACTIONS.map(preflightActionLabel)).size).toBe(ACTIONS.length);
+  });
+
+  it('names the channel to listen to', () => {
+    expect(listenToChannel('Español')).toBe('Listen to Español');
   });
 
   it('changes the request note once the deadline has passed', () => {

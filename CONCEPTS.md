@@ -67,7 +67,7 @@ The interpreter who wants the Channel asks for it; the one on air can hand it ov
 
 However it is agreed, the swap itself overlaps: the outgoing interpreter keeps transmitting while the incoming one starts, and each Listener moves across in a single step, so the Channel is never reported off air and nobody hears a gap or two voices at once. Every way the live interpreter leaves while somebody is waiting is a Handover too — confirming, ending the broadcast, closing the page, dropping off the network — because the person waiting has already said they are ready.
 
-A Handover is not an Eviction: neither studio is disconnected, and the one that gave the Channel up lands back where it started, free to ask for it again.
+A Handover is not an Eviction: neither studio is disconnected, and the one that gave the Channel up is told so, its microphone is closed, and it is free to ask for the Channel again.
 
 A Handover belongs to the studios taking part, not to their connections. An interpreter whose connection drops and returns while asking for a Channel, or while taking it over, keeps their place, exactly as a live interpreter keeps the Broadcast claim across a reconnect. A studio that does not come back gives up its place.
 
