@@ -79,12 +79,13 @@ describe('onError', () => {
   });
 
   it.each([
-    ['malformed JSON', 'application/json', '{bad'],
-    ['more than one media type', 'application/json, application/json', '{"name":"x"}'],
-  ])('answers %s with a 400 and logs nothing', async (_name, contentType, body) => {
+    ['malformed JSON', 400, 'application/json', '{bad'],
+    ['a body that is not JSON', 415, 'text/plain', '{"name":"x"}'],
+    ['more than one media type', 415, 'application/json, application/json', '{"name":"x"}'],
+  ])('answers %s with a %i and logs nothing', async (_name, status, contentType, body) => {
     const res = await postBody(contentType, body);
 
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(status);
     expect(await res.json()).toMatchObject({ code: 'invalid_request' });
     expect(records).toHaveLength(0);
   });
