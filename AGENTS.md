@@ -48,7 +48,7 @@ Settings storage: mobile appearance is device-local (see mobile file); the wordi
 
 ## Toolchain
 
-- Node 24 LTS (`.nvmrc`, `engines.node`). Stay on LTS: mediasoup is a native addon.
+- Node 26 LTS (`.nvmrc`, `engines.node`). Stay on LTS: mediasoup is a native addon.
 - Every real package pins `typescript@7.0.2`. TypeScript 5 must stay unreachable as a binary from any package that compiles source; `pnpm why -r typescript` is the check. See `docs/solutions/architecture-patterns/isolate-a-legacy-compiler-behind-a-codegen-tool-package.md`.
 - No `tsconfig.json` may declare `baseUrl` (removed in TypeScript 7); `paths` alone resolves.
 - A broken declaration in `@hono/zod-openapi` (1.5.2 shipped one) turns every schema type into `any` without an error under `skipLibCheck`. `packages/contract/src/schemas/inference.test-d.ts` fails the typecheck when that happens: keep it, and do not take a version that breaks it.

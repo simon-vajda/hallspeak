@@ -2,7 +2,7 @@
 
 # Debian slim, not Alpine: mediasoup publishes no musl worker binary, so an Alpine
 # base silently degrades to a source build needing python3 and a C++ toolchain.
-ARG NODE_IMAGE=node:24-bookworm-slim
+ARG NODE_IMAGE=node:26-bookworm-slim
 
 # mediasoup names its prebuilt worker after the *installing host's* kernel major, and
 # each of those builds targets that kernel's era of glibc — the kernel7 asset needs
@@ -17,17 +17,16 @@ ARG MEDIASOUP_WORKER_KERNEL=6
 # Vite builds off the arm64 path entirely.
 FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS builder
 
-ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 # Nothing in this stage runs a worker: tsdown leaves mediasoup external. Setting the
 # variable is how its postinstall is told to skip the download it would otherwise do
 # for the wrong platform.
 ENV MEDIASOUP_WORKER_BIN=/nonexistent
 WORKDIR /build
 
-RUN corepack enable
-
 # Manifests and the lockfile first, so a source-only change does not re-resolve.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# Node images no longer bundle corepack, so npm installs the version package.json pins.
+RUN npm install -g "$(node -p "require('./package.json').packageManager")"
 COPY apps/server/package.json apps/server/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY packages/contract/package.json packages/contract/package.json
