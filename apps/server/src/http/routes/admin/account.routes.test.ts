@@ -115,7 +115,7 @@ describe('POST /admin/password', () => {
   it('rejects a new password breaking a rule and changes nothing', async () => {
     const jar = await setup();
 
-    const res = await change(jar, { currentPassword: 'hunter2!', newPassword: 'hunter22' });
+    const res = await change(jar, { currentPassword: 'hunter2!', newPassword: 'hunterrr' });
 
     expect(res.status).toBe(400);
     expect((await signIn('hunter2!')).status).toBe(200);

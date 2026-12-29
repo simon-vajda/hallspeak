@@ -38,7 +38,7 @@
             "type": "string",
             "minLength": 8,
             "maxLength": 128,
-            "pattern": "^(?=.*\\d)(?=.*[^A-Za-z0-9])"
+            "pattern": "\\d"
           }
         },
         "required": [
@@ -585,7 +585,7 @@
             "type": "string",
             "minLength": 8,
             "maxLength": 128,
-            "pattern": "^(?=.*\\d)(?=.*[^A-Za-z0-9])"
+            "pattern": "\\d"
           }
         },
         "required": [

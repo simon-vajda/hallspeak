@@ -8,27 +8,19 @@ const failing = (password: string) =>
 
 describe('evaluatePassword', () => {
   it('fails only the length rule for a short password that has the rest', () => {
-    expect(failing('a1!')).toEqual(['length']);
+    expect(failing('a1')).toEqual(['length']);
   });
 
   it('fails only the number rule for a long password without one', () => {
     expect(failing('correct-horse-battery')).toEqual(['number']);
   });
 
-  it('fails only the special rule for a long password with a digit and nothing else', () => {
-    expect(failing('correcthorse1')).toEqual(['special']);
+  it('passes every rule for eight characters with a number and nothing else', () => {
+    expect(failing('hunterr2')).toEqual([]);
   });
 
-  it('passes every rule for a password that satisfies all three', () => {
-    expect(failing('hunter2!x')).toEqual([]);
-  });
-
-  it('accepts a space as the special character, so a passphrase is not refused', () => {
-    expect(failing('correct horse battery 9')).toEqual([]);
-  });
-
-  it('keeps the three lines in the order the design draws them', () => {
-    expect(evaluatePassword('').map((rule) => rule.id)).toEqual(['length', 'number', 'special']);
+  it('lists length before number', () => {
+    expect(evaluatePassword('').map((rule) => rule.id)).toEqual(['length', 'number']);
   });
 });
 
