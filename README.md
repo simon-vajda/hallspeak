@@ -68,7 +68,7 @@ there is no mobile speaker studio. Interpreters use the browser.
 
 ## Development
 
-Requires Node 24 and pnpm (the version is pinned in `package.json`).
+Requires Node 26 and pnpm (the version is pinned in `package.json`).
 
 ```sh
 pnpm install
