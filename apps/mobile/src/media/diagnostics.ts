@@ -79,10 +79,7 @@ export function reportTransportPath(transport: types.Transport): Promise<void> {
 }
 
 export type TransportPathReport =
-  | 'connected'
-  | 'no-rtp'
-  | 'no-pair'
-  | 'candidate-address-family-mismatch';
+  'connected' | 'no-rtp' | 'no-pair' | 'candidate-address-family-mismatch';
 
 /**
  * The stats sample and the verdict drawn from it. Exported because the verdict, not the

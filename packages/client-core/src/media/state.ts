@@ -75,12 +75,7 @@ export function afterConnect(state: MediaState): MediaState {
 }
 
 export type TransportConnectionState =
-  | 'new'
-  | 'connecting'
-  | 'connected'
-  | 'disconnected'
-  | 'failed'
-  | 'closed';
+  'new' | 'connecting' | 'connected' | 'disconnected' | 'failed' | 'closed';
 
 /**
  * Chrome can stay in `new`, `connecting` or `disconnected` forever after a network

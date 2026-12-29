@@ -27,11 +27,7 @@ export interface ServerVersionInfo {
 }
 
 export type ServerCompatibility =
-  | 'supported'
-  | 'invalid-version'
-  | 'mobile-too-old'
-  | 'server-too-old'
-  | 'server-too-new';
+  'supported' | 'invalid-version' | 'mobile-too-old' | 'server-too-old' | 'server-too-new';
 
 function tuple(version: string): readonly [number, number, number] | null {
   const match = STABLE_VERSION.exec(version);

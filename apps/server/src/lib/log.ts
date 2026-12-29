@@ -25,14 +25,7 @@ import { env } from '../env';
  * one subsystem's lines across two names nobody thinks to correlate.
  */
 export type Subsystem =
-  | 'ai-text'
-  | 'boot'
-  | 'channel'
-  | 'error'
-  | 'media'
-  | 'notifications'
-  | 'proxy'
-  | 'socket';
+  'ai-text' | 'boot' | 'channel' | 'error' | 'media' | 'notifications' | 'proxy' | 'socket';
 
 export type Fields = Record<string, unknown>;
 
