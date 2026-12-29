@@ -3,15 +3,15 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { Scalar } from '@scalar/hono-api-reference';
 import { env } from './env';
 import { defaultHook } from './http/default-hook';
+import { onError } from './http/on-error';
 import { apiRoutes } from './http/routes';
 import { createSpaRoutes } from './http/spa.routes';
 import { logger } from './lib/log';
-import { toProblem } from './lib/problem';
 import { SERVER_VERSION } from './version';
 
 export const app = new OpenAPIHono({ defaultHook });
 
-app.onError((err, c) => c.json(toProblem(err), 500));
+app.onError(onError);
 
 // Mount order below is load-bearing: Hono composes matching handlers in registration order.
 // Invisible from here: src/socket intercepts /api/socket.io/* on the underlying http.Server

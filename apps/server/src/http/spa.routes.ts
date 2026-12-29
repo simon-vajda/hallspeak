@@ -168,8 +168,8 @@ export function createSpaRoutes(webRoot: string): Hono | undefined {
     return c.html(await render(page.metadata, publicOrigin(c, env.TRUSTED_PROXY_IPS)), page.status);
   };
 
-  // A middleware wrapping serveStatic, not its onFound hook: serveStatic builds the
-  // Response with c.body() before awaiting onFound, so headers set there land nowhere.
+  // A middleware wrapping serveStatic, not its onFound hook: the hook only sees files,
+  // and the rendered HTML needs its cache policy as well.
   app.use('*', async (c, next) => {
     await next();
     if (c.res.headers.get('Content-Type')?.startsWith('text/html')) {
