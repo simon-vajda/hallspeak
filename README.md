@@ -63,8 +63,9 @@ server where every page loads and nobody hears anything.
 ## Status
 
 The web admin, speaker studio and listener, the audio pipeline and the mobile listener
-are working. The mobile app is not yet published to the App Store or Google Play, and
-there is no mobile speaker studio. Interpreters use the browser.
+are working. The mobile app is on the
+[App Store](https://apps.apple.com/app/id6816664866); the Google Play release is still
+pending. There is no mobile speaker studio. Interpreters use the browser.
 
 ## Development
 
