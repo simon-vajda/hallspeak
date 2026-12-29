@@ -5,7 +5,7 @@ Rules local to the server. Repo-wide rules, the socket protocol and versioning l
 ## Structure
 
 - Hono + `@hono/zod-openapi`. `app.ts` builds the app without listening; `index.ts` owns the listener, runs migrations, then `serve()`.
-- `defaultHook` must be passed to **every** `OpenAPIHono` instance that registers routes — sub-apps do not inherit it.
+- `defaultHook` is set on the root `OpenAPIHono`; a mounted sub-app that declares none inherits it.
 - `src` is split by dependency direction:
   - `core/` — the domain. Must not import `hono`, `@hono/zod-openapi` or `socket.io`, nor reach into `http/` or `socket/`. May import `drizzle-orm`, `better-sqlite3`, `mediasoup`.
   - `http/` — every Hono-coupled module.
@@ -29,7 +29,7 @@ Rules local to the server. Repo-wide rules, the socket protocol and versioning l
 
 ## HTTP
 
-- `http/on-error.ts` is the one `onError`. Hono wraps a thrown non-Error in an `Error` and copies a thrown string into its message, so the handler passes the original to `toProblem`, which logs it by type only. An `HTTPException` below 500 (malformed JSON, more than one media type) keeps its status as an `invalid_request` Problem and is not logged.
+- `http/on-error.ts` is the one `onError`. Hono wraps a thrown non-Error in an `Error` and copies a thrown string into its message, so the handler passes the original to `toProblem`, which logs it by type only. An `HTTPException` below 500 (400 for malformed JSON, 415 for a `Content-Type` other than JSON) keeps its status as an `invalid_request` Problem and is not logged.
 - 404 parity: disabled event, disabled channel, hidden channel and unknown PIN produce byte-identical responses (test in `http/routes/events.routes.test.ts`). Channel lookup checks existence before the speaker code. Failed public lookups are rate limited per IP (burst 20, refill 1/s) with a smaller global budget, charged on 404 only.
 - `http/spa.routes.ts` serves the production SPA: every Vite output is static except `index.html`, read once at boot. It requires the single `hallspeak:metadata` marker pair and replaces only the escaped title/description tags and an absolute `og:image` built from the request origin (forwarded scheme and host believed only from `TRUSTED_PROXY_IPS`). Exact event/channel URLs get indexed lookups and event/listener/speaker metadata; missing or disabled resources return the shell with 404, a stale non-empty speaker code with 403. The speaker code is compared, never rendered. Page lookups share the public rate-limit buckets. Rendered shells are `no-cache`; `/assets/*` stay immutable. A missing web build is normal in development; a present build with no usable index is fatal.
 

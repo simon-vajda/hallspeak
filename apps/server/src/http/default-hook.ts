@@ -3,8 +3,8 @@ import type { Env } from 'hono';
 import { z } from 'zod';
 
 /**
- * Turns @hono/zod-openapi validation failures into a 400 with a Problem body. Must be
- * passed to every OpenAPIHono that calls .openapi(): sub-apps do not inherit it.
+ * Turns @hono/zod-openapi validation failures into a 400 with a Problem body. A mounted
+ * sub-app that declares no hook of its own inherits the one on the app it is mounted on.
  */
 export const defaultHook: Hook<unknown, Env, string, unknown> = (result, c) => {
   if (!result.success) {

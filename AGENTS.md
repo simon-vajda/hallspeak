@@ -51,7 +51,7 @@ Settings storage: mobile appearance is device-local (see mobile file); the wordi
 - Node 24 LTS (`.nvmrc`, `engines.node`). Stay on LTS: mediasoup is a native addon.
 - Every real package pins `typescript@7.0.2`. TypeScript 5 must stay unreachable as a binary from any package that compiles source; `pnpm why -r typescript` is the check. See `docs/solutions/architecture-patterns/isolate-a-legacy-compiler-behind-a-codegen-tool-package.md`.
 - No `tsconfig.json` may declare `baseUrl` (removed in TypeScript 7); `paths` alone resolves.
-- `@hono/zod-openapi` is pinned to exactly `1.4.0`. 1.5.x has broken declarations that silently degrade every schema type to `any` under `skipLibCheck`.
+- A broken declaration in `@hono/zod-openapi` (1.5.2 shipped one) turns every schema type into `any` without an error under `skipLibCheck`. `packages/contract/src/schemas/inference.test-d.ts` fails the typecheck when that happens: keep it, and do not take a version that breaks it.
 - `pnpm-workspace.yaml` `allowBuilds`: `better-sqlite3` is `false` (do not `pnpm approve-builds` it — `docs/solutions/integration-issues/decline-the-inferred-native-build-for-better-sqlite3.md`); `mediasoup` is `true` because its postinstall downloads the prebuilt worker.
 - Vitest tests import `describe`/`it`/`expect` explicitly; never enable `globals` (it would break `packages/contract`'s `"types": []`). `*.test-d.ts` files are type assertions checked by `pnpm typecheck`.
 

@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@hono/node-server": "2.2.0",
-    "@hono/zod-openapi": "1.4.0",
+    "@hono/zod-openapi": "1.7.2",
     "@hallspeak/contract": "workspace:*",
     "@scalar/hono-api-reference": "0.12.34",
     "better-sqlite3": "13.2.0",
