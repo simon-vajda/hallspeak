@@ -100,10 +100,6 @@ export function watchTransport(
   });
 }
 
-function totalBytes(stats: Array<{ type: string; byteCount: number }>, type: string): number {
-  return stats.filter((stat) => stat.type === type).reduce((sum, stat) => sum + stat.byteCount, 0);
-}
-
 /** ICE can be up and the media path still dead; bytes are the only proof audio moved. */
 export function watchProducer(producer: types.Producer, eventId: number, slug: string): void {
   const subject = { eventId, slug };
@@ -117,7 +113,9 @@ export function watchProducer(producer: types.Producer, eventId: number, slug: s
     void producer
       .getStats()
       .then((stats) => {
-        const bytes = totalBytes(stats, 'inbound-rtp');
+        const bytes = stats
+          .filter((stat) => stat.type === 'inbound-rtp')
+          .reduce((sum, stat) => sum + stat.bytesReceived, 0);
         if (bytes === 0) {
           log.warn(
             { ...subject, afterMs: SILENCE_CHECK_MS },
@@ -147,7 +145,9 @@ export function watchConsumer(consumer: types.Consumer, eventId: number, slug: s
     void consumer
       .getStats()
       .then((stats) => {
-        const bytes = totalBytes(stats, 'outbound-rtp');
+        const bytes = stats
+          .filter((stat) => stat.type === 'outbound-rtp')
+          .reduce((sum, stat) => sum + stat.bytesSent, 0);
         if (bytes === 0) {
           log.warn({ ...subject, afterMs: SILENCE_CHECK_MS }, 'no RTP sent');
         } else {

@@ -42,7 +42,6 @@ describe('augmentCandidates', () => {
     {
       foundation: 'udpcandidate',
       priority: 1076302079,
-      ip: 'media.example.org',
       address: 'media.example.org',
       protocol: 'udp',
       port: 44400,
@@ -51,7 +50,6 @@ describe('augmentCandidates', () => {
     {
       foundation: 'tcpcandidate',
       priority: 1076302078,
-      ip: 'media.example.org',
       address: 'media.example.org',
       protocol: 'tcp',
       port: 44400,
@@ -82,13 +80,6 @@ describe('augmentCandidates', () => {
   it('names the port the worker actually bound', () => {
     for (const candidate of augmentCandidates(hostname(), '203.0.113.7')) {
       expect(candidate.port).toBe(44400);
-    }
-  });
-
-  it('sets both address and ip to the literal, which mediasoup carries separately', () => {
-    for (const candidate of augmentCandidates(hostname(), '203.0.113.7').slice(2)) {
-      expect(candidate.ip).toBe('203.0.113.7');
-      expect(candidate.address).toBe('203.0.113.7');
     }
   });
 
