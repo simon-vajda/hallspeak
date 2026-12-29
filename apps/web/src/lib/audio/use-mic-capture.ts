@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { type AudioDevice, resolveSelection, shapeDevices } from './devices';
 import {
   type AudioPreferences,
@@ -86,7 +86,10 @@ function failureMessage(error: unknown): string {
  * Labels come back empty until permission has been granted at least once, so the order is
  * fixed: open a stream first, then enumerate. Hence the request on mount, not behind a button.
  */
-export function useMicCapture(preferences: AudioPreferences = DEFAULT_AUDIO_PREFERENCES) {
+export function useMicCapture(
+  preferences: AudioPreferences = DEFAULT_AUDIO_PREFERENCES,
+  enabled = true,
+) {
   const [status, setStatus] = useState<MicStatus>('idle');
   const [error, setError] = useState<string | null>(null);
   // Never merged into `error`: a notice sits under the still-working picker, an error replaces it.
@@ -114,9 +117,16 @@ export function useMicCapture(preferences: AudioPreferences = DEFAULT_AUDIO_PREF
    * `getSettings()` untouched, so the three toggles were inert after the first open. The
    * browser fixes its processing chain at `getUserMedia` time and nothing short of another
    * `getUserMedia` moves it, which is why toggling mid-broadcast costs a track swap.
+   *
+   * A layout effect, so that disabling stops the tracks before a screen saying the microphone
+   * is off can paint.
    */
   // biome-ignore lint/correctness/useExhaustiveDependencies: nothing reads `attempt` on purpose — re-running this effect is the whole of what bumping it does
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (!enabled) {
+      setStatus('idle');
+      return;
+    }
     if (!isSupported()) {
       setStatus('unsupported');
       setError(UNSUPPORTED_MESSAGE);
@@ -178,7 +188,7 @@ export function useMicCapture(preferences: AudioPreferences = DEFAULT_AUDIO_PREF
       }
       setCapture(null);
     };
-  }, [requested, attempt, noiseSuppression, autoGain, echoCancellation]);
+  }, [enabled, requested, attempt, noiseSuppression, autoGain, echoCancellation]);
 
   // Tracks the context rather than the read taken at open time: a gesture-driven resume and
   // an OS interruption both arrive as a statechange.

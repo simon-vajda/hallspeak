@@ -18,7 +18,9 @@ import {
   hasLostClaim,
   isBroadcasting,
   isClaimMoved,
+  isHandedOver,
   isHandingOver,
+  listenTarget,
   onReconnect,
   preflightAction,
   producerDrop,
@@ -33,6 +35,7 @@ const base: BroadcastInput = {
   isMuted: false,
   displaced: false,
   handingOver: false,
+  handedOver: false,
 };
 
 describe('broadcastState', () => {
@@ -534,6 +537,74 @@ describe('hasLostClaim', () => {
   it('does not apply to a studio that never went live, or to a displaced one', () => {
     expect(hasLostClaim({ ...live, goLivePressed: false, handover: held() })).toBe(false);
     expect(hasLostClaim({ ...live, displaced: true, handover: held() })).toBe(false);
+  });
+});
+
+describe('a handover this studio gave away', () => {
+  const broadcast = {
+    goLivePressed: true,
+    displaced: false,
+    handoverKnown: true,
+    heldClaim: true,
+  };
+
+  it('is over once the claim has moved, whether it was confirmed or forced', () => {
+    expect(isHandedOver({ ...broadcast, handover: held({ role: 'bystander' }) })).toBe(true);
+    expect(
+      broadcastState({ ...base, goLivePressed: false, hasProducer: false, handedOver: true }),
+    ).toBe('handed-over');
+  });
+
+  it('is not over while the swap is in flight, nor after one that was called off', () => {
+    expect(
+      isHandedOver({ ...broadcast, handover: held({ holder: 'self', role: 'handing-over' }) }),
+    ).toBe(false);
+    expect(isHandedOver({ ...broadcast, handover: held({ holder: 'self', role: 'live' }) })).toBe(
+      false,
+    );
+  });
+
+  it('is not one when the broadcast was ended here first, even with a colleague waiting', () => {
+    const ended = { ...broadcast, goLivePressed: false };
+    expect(isHandedOver({ ...ended, handover: held({ holder: 'none' }) })).toBe(false);
+    expect(isHandedOver({ ...ended, handover: held({ role: 'bystander' }) })).toBe(false);
+    expect(broadcastState({ ...base, goLivePressed: false })).toBe('pre-flight');
+  });
+
+  it('is not one for a studio that never held the channel', () => {
+    expect(isHandedOver({ ...broadcast, heldClaim: false, handover: held() })).toBe(false);
+  });
+
+  it('gives way to an organiser ending the session', () => {
+    expect(
+      broadcastState({ ...base, goLivePressed: false, handedOver: true, displaced: true }),
+    ).toBe('displaced');
+  });
+
+  it('leaves for pre-flight without starting a broadcast', () => {
+    expect(broadcastState({ ...base, goLivePressed: false, handedOver: false })).toBe('pre-flight');
+    expect(
+      onReconnect({
+        goLivePressed: false,
+        lastEnd: null,
+        displaced: false,
+        handoverKnown: true,
+        handover: held(),
+      }),
+    ).toEqual({ type: 'none' });
+  });
+
+  it('listens on the guest page of the same channel, without the speaker code', () => {
+    expect(listenTarget('open', '123456', 'espanol')).toEqual({
+      to: '/events/$pin/$slug',
+      params: { pin: '123456', slug: 'espanol' },
+      search: {},
+    });
+  });
+
+  it('offers no guest page where guests have none or it is not known yet', () => {
+    expect(listenTarget('hidden', '123456', 'espanol')).toBeNull();
+    expect(listenTarget('unknown', '123456', 'espanol')).toBeNull();
   });
 });
 

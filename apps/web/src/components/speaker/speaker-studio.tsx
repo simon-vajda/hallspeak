@@ -11,6 +11,7 @@ import type { components } from '@hallspeak/contract/openapi';
 import type { AiTextStatus, StudioSettings } from '@hallspeak/contract/socket';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SpeakerDisplaced } from '@/components/speaker/speaker-displaced';
+import { SpeakerHandedOver } from '@/components/speaker/speaker-handed-over';
 import { SpeakerOnAir } from '@/components/speaker/speaker-on-air';
 import { SpeakerPreflight } from '@/components/speaker/speaker-preflight';
 import { readAiTextPanelOn, writeAiTextPanelOn } from '@/lib/ai-text-preference';
@@ -27,8 +28,10 @@ import {
   guestAccess,
   hasLostClaim,
   isClaimMoved,
+  isHandedOver,
   isHandingOver,
   LINK_DROP_GRACE_MS,
+  listenTarget,
   onReconnect,
   preflightAction,
   producerDrop,
@@ -113,6 +116,7 @@ export function SpeakerStudio({
   // This studio's own confirm or forced departure, covering the gap before the server
   // answers; the snapshot takes over as soon as one arrives.
   const [confirmedHandover, setConfirmedHandover] = useState(false);
+  const [handedOver, setHandedOver] = useState(false);
   const [handoverBusy, setHandoverBusy] = useState(false);
   const [handoverFailed, setHandoverFailed] = useState(false);
   // Latest state applied to the local producer. Unlike the server snapshot, this updates
@@ -125,7 +129,7 @@ export function SpeakerStudio({
   }, []);
 
   const { preferences, setPreferences } = useAudioPreferences();
-  const mic = useMicCapture(preferences);
+  const mic = useMicCapture(preferences, !handedOver);
   const media = useMedia(socket);
   const hasProducer = media.state.producerId !== null;
   const link = useLinkState({
@@ -161,6 +165,7 @@ export function SpeakerStudio({
     hasProducer,
     isMuted,
     handingOver,
+    handedOver,
     displaced,
   });
 
@@ -477,15 +482,23 @@ export function SpeakerStudio({
     setEffectiveMuted,
   ]);
 
+  const heldClaim = useRef(false);
+  useEffect(() => {
+    heldClaim.current =
+      goLivePressed && (heldClaim.current || (handoverKnown && handover?.holder === 'self'));
+  }, [goLivePressed, handoverKnown, handover]);
+
   /**
    * The swap is finished: the claim sits with another studio, so whatever this one still
    * holds locally is stale. Covers the confirmed and the forced handover alike, and any
    * other way the channel changed hands while this studio was on air.
    */
   useEffect(() => {
-    if (!hasLostClaim({ goLivePressed, displaced, handoverKnown, handover })) {
+    const claim = { goLivePressed, displaced, handoverKnown, handover };
+    if (!hasLostClaim(claim)) {
       return;
     }
+    setHandedOver(isHandedOver({ ...claim, heldClaim: heldClaim.current }));
     returnToPreflight();
   }, [goLivePressed, displaced, handoverKnown, handover, returnToPreflight]);
   // Never cleared: the button must not flicker back to disabled during a pause between words.
@@ -556,6 +569,18 @@ export function SpeakerStudio({
 
   if (state === 'displaced') {
     return <SpeakerDisplaced channelName={channel.name} />;
+  }
+
+  if (state === 'handed-over') {
+    return (
+      <SpeakerHandedOver
+        eventName={eventName}
+        pin={pin}
+        channelName={channel.name}
+        listen={listenTarget(guests, pin, channel.slug)}
+        onGetReady={() => setHandedOver(false)}
+      />
+    );
   }
 
   if (goLivePressed) {

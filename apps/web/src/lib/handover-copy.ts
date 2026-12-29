@@ -92,6 +92,16 @@ export const END_WITH_HANDOVER =
 export const HANDOVER_FAILED =
   'That did not go through. The channel may have moved on — try again.';
 
+export const HANDED_OVER_TITLE = 'The other speaker has taken over';
+
+export const HANDED_OVER_NOTE = 'Your mic is off.';
+
+export const GET_READY = 'Get ready to speak';
+
+export function listenToChannel(channelName: string): string {
+  return `Listen to ${channelName}`;
+}
+
 /**
  * `m:ss`, rounded up to the whole second: any time left at all has to read as a second
  * remaining, or the last tick would show zero while the deadline is still in force.

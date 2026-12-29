@@ -17,8 +17,9 @@ import { SocketError, type StudioSettings } from '@hallspeak/contract/socket';
  * incoming producer exists, so nothing goes silent in the swap.
  *
  * `displaced` is terminal rather than a shade of muted because another session owns the
- * speaker link and this one must not reclaim it. A handover is not displacement: it ends
- * with this studio back in pre-flight, free to ask for the channel again.
+ * speaker link and this one must not reclaim it. A handover is not displacement: it ends in
+ * `handed-over`, which holds until the speaker leaves it for pre-flight, free to ask for the
+ * channel again.
  */
 export type BroadcastState =
   | 'pre-flight'
@@ -26,6 +27,7 @@ export type BroadcastState =
   | 'live'
   | 'muted'
   | 'handing-over'
+  | 'handed-over'
   | 'displaced';
 
 export interface BroadcastInput {
@@ -33,6 +35,7 @@ export interface BroadcastInput {
   hasProducer: boolean;
   isMuted: boolean;
   handingOver: boolean;
+  handedOver: boolean;
   displaced: boolean;
 }
 
@@ -42,7 +45,7 @@ export function broadcastState(input: BroadcastInput): BroadcastState {
     return 'displaced';
   }
   if (!input.goLivePressed) {
-    return 'pre-flight';
+    return input.handedOver ? 'handed-over' : 'pre-flight';
   }
   if (!input.hasProducer) {
     return 'connecting';
@@ -79,6 +82,7 @@ const BADGE_LABEL: Record<BroadcastState, string> = {
   live: 'On air',
   muted: 'On air · muted',
   'handing-over': 'On air',
+  'handed-over': 'Off air',
   displaced: 'Off air',
 };
 
@@ -97,7 +101,12 @@ export function studioMediaHealth(health: MediaHealth, hasProducer: boolean): Me
  * line below it names.
  */
 export function studioBadge(state: BroadcastState, link: LinkState): StudioBadge {
-  if (state === 'pre-flight' || state === 'displaced' || link.kind === 'lost') {
+  if (
+    state === 'pre-flight' ||
+    state === 'handed-over' ||
+    state === 'displaced' ||
+    link.kind === 'lost'
+  ) {
     return { label: BADGE_LABEL['pre-flight'], live: false, showDot: false };
   }
   if (link.kind === 'reconnecting') {
@@ -327,6 +336,22 @@ export function hasLostClaim(input: ClaimLostInput): boolean {
     return false;
   }
   return snapshot.holder === 'other';
+}
+
+/**
+ * The claim was this studio's during the broadcast and is another's now. A studio that never
+ * held it has handed nothing over: a Go live that lost a race, or a granted swap called off.
+ */
+export function isHandedOver(input: ClaimLostInput & { heldClaim: boolean }): boolean {
+  return input.heldClaim && hasLostClaim(input);
+}
+
+/** The guest page of this channel, or null where guests have none. Never carries the speaker code. */
+export function listenTarget(access: GuestAccess, pin: string, slug: string) {
+  if (access !== 'open') {
+    return null;
+  }
+  return { to: '/events/$pin/$slug', params: { pin, slug }, search: {} } as const;
 }
 
 /**
