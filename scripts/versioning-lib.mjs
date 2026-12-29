@@ -35,6 +35,7 @@ const PRIVATE_MANIFESTS = [
   'packages/contract/package.json',
   'packages/client-core/package.json',
   'tools/openapi-codegen/package.json',
+  'tools/e2e/package.json',
 ];
 
 export function parseVersion(version) {

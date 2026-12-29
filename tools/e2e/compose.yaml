@@ -1,0 +1,30 @@
+# The image under test behind HTTPS. WebKit drops the `__Host-` session cookie on plain
+# HTTP, localhost included.
+name: hallspeak-e2e
+
+services:
+  hallspeak:
+    image: hallspeak-e2e:local
+    build: ../..
+    pull_policy: never
+    environment:
+      PUBLIC_ADDRESS: ${HALLSPEAK_E2E_ADDRESS:-}
+      MEDIA_MAX_WORKERS: 1
+      MEDIA_RTC_PORT_BASE: 45400
+      MEDIA_STUN_URL: ''
+      NO_COLOR: 1
+    ports:
+      - '45400:45400/udp'
+      - '45400:45400/tcp'
+    healthcheck:
+      interval: 1s
+
+  proxy:
+    image: caddy:2.11.9-alpine
+    ports:
+      - '127.0.0.1:45443:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      hallspeak:
+        condition: service_healthy

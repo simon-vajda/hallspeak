@@ -19,6 +19,8 @@
     "typecheck": "pnpm gen && pnpm -r typecheck",
     "check": "biome check . && node scripts/versioning.mjs check",
     "check:fix": "biome check --write .",
+    "e2e:image": "docker compose -f tools/e2e/compose.yaml build",
+    "e2e": "pnpm -F @hallspeak/e2e e2e",
     "test": "node --test scripts/versioning.test.mjs scripts/release-notes.test.mjs && pnpm -r test"
   },
   "devDependencies": {

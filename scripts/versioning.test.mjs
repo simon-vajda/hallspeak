@@ -40,6 +40,7 @@ async function fixture() {
     ['packages/contract/package.json', '0.0.0'],
     ['packages/client-core/package.json', '0.0.0'],
     ['tools/openapi-codegen/package.json', '0.0.0'],
+    ['tools/e2e/package.json', '0.0.0'],
   ];
   for (const [relativePath, version] of manifests) {
     const target = path.join(root, relativePath);
