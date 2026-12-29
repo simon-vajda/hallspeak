@@ -16,11 +16,7 @@ export type KeyCheck = z.infer<typeof AiTextKeyCheck>['result'];
  * at once.
  */
 export type StreamFailure =
-  | 'key_rejected'
-  | 'no_credit'
-  | 'refused'
-  | 'session_limit'
-  | 'temporary';
+  'key_rejected' | 'no_credit' | 'refused' | 'session_limit' | 'temporary';
 
 export type TextUpdate = Omit<AiTextUpdate, 'stream'>;
 export type ColumnText = TextUpdate['original'];

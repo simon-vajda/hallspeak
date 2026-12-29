@@ -22,8 +22,7 @@ export type EventMap = Record<string, EventDef<z.ZodType, z.ZodType | undefined>
 
 /** Every acked event resolves to this envelope; `unwrap()` collapses it. */
 export type Ack<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: { code: string; message: string } };
+  { ok: true; data: T } | { ok: false; error: { code: string; message: string } };
 
 export type Payload<E> = E extends EventDef<infer P, z.ZodType | undefined> ? z.infer<P> : never;
 

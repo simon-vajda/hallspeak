@@ -9,12 +9,7 @@ export type ListenerDestination = {
 };
 
 export type LinkRefusalReason =
-  | 'not-a-url'
-  | 'insecure-scheme'
-  | 'unknown-host'
-  | 'wrong-path'
-  | 'bad-pin'
-  | 'bad-slug';
+  'not-a-url' | 'insecure-scheme' | 'unknown-host' | 'wrong-path' | 'bad-pin' | 'bad-slug';
 
 export type ParsedListenerLink =
   | {

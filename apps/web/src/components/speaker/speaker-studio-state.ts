@@ -22,13 +22,7 @@ import { SocketError, type StudioSettings } from '@hallspeak/contract/socket';
  * channel again.
  */
 export type BroadcastState =
-  | 'pre-flight'
-  | 'connecting'
-  | 'live'
-  | 'muted'
-  | 'handing-over'
-  | 'handed-over'
-  | 'displaced';
+  'pre-flight' | 'connecting' | 'live' | 'muted' | 'handing-over' | 'handed-over' | 'displaced';
 
 export interface BroadcastInput {
   goLivePressed: boolean;
@@ -159,9 +153,7 @@ export interface ReconnectInput {
 }
 
 export type ReconnectAction =
-  | { type: 'none' }
-  | { type: 're-produce'; paused: boolean }
-  | { type: 'to-pre-flight' };
+  { type: 'none' } | { type: 're-produce'; paused: boolean } | { type: 'to-pre-flight' };
 
 /**
  * After an involuntary drop the client rebuilds and restores the producer's mute state.

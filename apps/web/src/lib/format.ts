@@ -65,9 +65,7 @@ export function eventStatusLabel(event: {
  * the live payload does not mention, which is idle — but only once the payload can be believed.
  */
 export type ChannelBroadcast =
-  | { state: 'withheld' }
-  | { state: 'offline' }
-  | { state: 'on-air'; listeners: number };
+  { state: 'withheld' } | { state: 'offline' } | { state: 'on-air'; listeners: number };
 
 export function channelBroadcast(
   live: { online: boolean; listeners: number } | undefined,

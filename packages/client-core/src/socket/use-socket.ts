@@ -35,10 +35,7 @@ export type { AnchoredHandover, SocketStatus } from './state';
 
 /** The four verbs a studio presses. None carries a payload; the server reads the caller. */
 export type HandoverAction =
-  | 'handover:request'
-  | 'handover:cancel'
-  | 'handover:confirm'
-  | 'handover:take-over';
+  'handover:request' | 'handover:cancel' | 'handover:confirm' | 'handover:take-over';
 
 /** Opens a connected socket for `auth`. Each app binds its own client version and url. */
 export type SocketFactory = (auth: SocketAuth) => SocketClient;
