@@ -60,7 +60,7 @@ Settings storage: mobile appearance is device-local (see mobile file); the wordi
 **`packages/contract`**
 - Every export points at TypeScript source; consumers compile it. Never add a build step.
 - `src/socket` is behind `./socket` and is **not** re-exported from the root barrel, which pulls in Hono via `./openapi`. Browser and mobile clients import subpaths only. `./schemas` also pulls in Hono.
-- `./patterns` holds the bare regexes (`PIN_PATTERN`, `SLUG_PATTERN`, `SEMVER_PATTERN`) and the password rules (`PASSWORD_MIN_LENGTH`, `PASSWORD_NUMBER_PATTERN`, `PASSWORD_SPECIAL_PATTERN`, plus the request-size ceiling `PASSWORD_MAX_LENGTH`, which is not a checklist line). A space counts as the special character.
+- `./patterns` holds the bare regexes (`PIN_PATTERN`, `SLUG_PATTERN`, `SEMVER_PATTERN`) and the password rules (`PASSWORD_MIN_LENGTH`, `PASSWORD_NUMBER_PATTERN`, plus the request-size ceiling `PASSWORD_MAX_LENGTH`, which is not a checklist line).
 - `./page-titles` keeps public browser titles identical between server-rendered HTML and SPA navigation.
 - Imports neither `socket.io` nor mediasoup. Its tsconfig sets `"types": []` with no DOM: a `node:` or DOM import in `src` must fail to compile.
 - `scripts/gen.ts` reads `apps/server/package.json` for `info.version`; no file under `src` may do that.

@@ -109,7 +109,7 @@ describe('POST /auth/setup', () => {
   });
 
   it('rejects a password that breaks a rule', async () => {
-    const res = await setup('admin', 'hunter22');
+    const res = await setup('admin', 'hunterrr');
 
     expect(res.status).toBe(400);
     const state = await api.request('/auth/session', undefined, from('10.0.0.1'));

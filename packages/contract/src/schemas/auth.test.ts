@@ -2,14 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { ChangePasswordBody, LoginBody, SessionState, SetupBody } from './auth';
 
 describe('SetupBody', () => {
-  it('accepts a password meeting every rule', () => {
-    expect(SetupBody.safeParse({ username: 'admin', password: 'hunter2!' }).success).toBe(true);
+  it('accepts eight characters with a number and nothing else', () => {
+    expect(SetupBody.safeParse({ username: 'admin', password: 'hunterr2' }).success).toBe(true);
   });
 
   it.each([
     ['too short', 'h2!x'],
     ['no number', 'hunterrr!'],
-    ['no special character', 'hunter2xy'],
   ])('rejects a password failing exactly one rule (%s)', (_name, password) => {
     expect(SetupBody.safeParse({ username: 'admin', password }).success).toBe(false);
   });
@@ -45,7 +44,6 @@ describe('ChangePasswordBody', () => {
   it.each([
     ['too short', 'h2!x'],
     ['no number', 'hunterrr!'],
-    ['no special character', 'hunter2xy'],
   ])('rejects a new password failing exactly one rule (%s)', (_name, newPassword) => {
     expect(ChangePasswordBody.safeParse({ currentPassword: 'hunter2!', newPassword }).success).toBe(
       false,

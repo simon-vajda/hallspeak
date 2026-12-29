@@ -9,6 +9,13 @@ describe('setupFormSchema', () => {
     expect(setupFormSchema.safeParse(valid).success).toBe(true);
   });
 
+  it('accepts eight characters with a number and nothing else', () => {
+    expect(
+      setupFormSchema.safeParse({ ...valid, password: 'hunterr2', confirmation: 'hunterr2' })
+        .success,
+    ).toBe(true);
+  });
+
   it.each([
     ['required username', { ...valid, username: '' }],
     ['required password', { ...valid, password: '', confirmation: '' }],
@@ -16,7 +23,6 @@ describe('setupFormSchema', () => {
     ['username ceiling', { ...valid, username: 'x'.repeat(65) }],
     ['length', { ...valid, password: 'short1!', confirmation: 'short1!' }],
     ['number', { ...valid, password: 'hunterxx!', confirmation: 'hunterxx!' }],
-    ['special', { ...valid, password: 'hunter22', confirmation: 'hunter22' }],
     ['confirmation', { ...valid, confirmation: 'different2!' }],
   ])('rejects invalid %s', (_case, values) => {
     expect(setupFormSchema.safeParse(values).success).toBe(false);
@@ -77,7 +83,6 @@ describe('changePasswordFormSchema', () => {
   it.each([
     ['required current password', { ...valid, currentPassword: '' }],
     ['number', { ...valid, newPassword: 'correctxx!', confirmation: 'correctxx!' }],
-    ['special', { ...valid, newPassword: 'correct11', confirmation: 'correct11' }],
     ['length', { ...valid, newPassword: 'short1!', confirmation: 'short1!' }],
   ])('rejects invalid %s', (_case, values) => {
     expect(changePasswordFormSchema.safeParse(values).success).toBe(false);

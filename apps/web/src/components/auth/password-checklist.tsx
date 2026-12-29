@@ -2,7 +2,7 @@ import { Check } from 'lucide-react';
 import { evaluatePassword } from '@/lib/password-rules';
 import { cn } from '@/lib/utils';
 
-/** Three lines, always all three: a rule that disappeared once met would move the fields. */
+/** Every rule is always drawn: one that disappeared once met would move the fields. */
 export function PasswordChecklist({ password }: { password: string }) {
   return (
     <ul className="flex flex-col gap-1.5">

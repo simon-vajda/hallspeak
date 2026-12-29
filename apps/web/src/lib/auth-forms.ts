@@ -2,7 +2,6 @@ import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   PASSWORD_NUMBER_PATTERN,
-  PASSWORD_SPECIAL_PATTERN,
 } from '@hallspeak/contract/patterns';
 import { z } from 'zod';
 
@@ -15,8 +14,7 @@ const newPassword = z
   .string()
   .min(PASSWORD_MIN_LENGTH, `Use at least ${PASSWORD_MIN_LENGTH} characters.`)
   .max(PASSWORD_MAX_LENGTH, `Use no more than ${PASSWORD_MAX_LENGTH} characters.`)
-  .regex(PASSWORD_NUMBER_PATTERN, 'Add at least one number.')
-  .regex(PASSWORD_SPECIAL_PATTERN, 'Add at least one special character.');
+  .regex(PASSWORD_NUMBER_PATTERN, 'Add at least one number.');
 
 export const setupFormSchema = z
   .object({

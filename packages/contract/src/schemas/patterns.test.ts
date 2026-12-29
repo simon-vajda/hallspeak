@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   PASSWORD_MIN_LENGTH,
   PASSWORD_NUMBER_PATTERN,
-  PASSWORD_SPECIAL_PATTERN,
   PIN_PATTERN,
   SEMVER_PATTERN,
   SLUG_PATTERN,
@@ -57,14 +56,5 @@ describe('the password rules', () => {
   it('finds a digit anywhere and nowhere else', () => {
     expect(PASSWORD_NUMBER_PATTERN.test('hunter2')).toBe(true);
     expect(PASSWORD_NUMBER_PATTERN.test('hunter!')).toBe(false);
-  });
-
-  it('counts anything that is not a letter or a digit as the special character', () => {
-    expect(PASSWORD_SPECIAL_PATTERN.test('hunter!')).toBe(true);
-    expect(PASSWORD_SPECIAL_PATTERN.test('aVeryLongPassword12345')).toBe(false);
-  });
-
-  it('counts a space, so a passphrase is not refused for lacking punctuation', () => {
-    expect(PASSWORD_SPECIAL_PATTERN.test('correct horse battery 9')).toBe(true);
   });
 });
