@@ -2,6 +2,7 @@
 import { Image } from 'astro:assets';
 import appStore from '../../assets/stores/app-store.svg';
 import googlePlay from '../../assets/stores/google-play.png';
+import { appStoreHref } from './links';
 
 interface Props {
   note?: string;
@@ -13,11 +14,18 @@ const { note } = Astro.props;
 <div class="store-badges">
   <div class="status">
     {note && <span class="note">{note}</span>}
-    <span class="soon">Coming soon</span>
+    <span class="soon">Google Play coming soon</span>
   </div>
-  <div class="badges" title="Coming soon">
-    <Image src={appStore} alt="Download on the App Store — coming soon" class="badge" />
-    <Image src={googlePlay} alt="Get it on Google Play — coming soon" class="badge" />
+  <div class="badges">
+    <a href={appStoreHref} class="badge-link focus-halo press">
+      <Image src={appStore} alt="Download on the App Store" class="badge" />
+    </a>
+    <Image
+      src={googlePlay}
+      alt="Get it on Google Play — coming soon"
+      title="Coming soon"
+      class="badge"
+    />
   </div>
 </div>
 
@@ -59,8 +67,11 @@ const { note } = Astro.props;
     justify-content: var(--store-badges-justify, flex-start);
     gap: var(--space-3);
     flex-wrap: wrap;
-    cursor: default;
     user-select: none;
+  }
+
+  .badge-link {
+    border-radius: var(--space-2);
   }
 
   .badge {
