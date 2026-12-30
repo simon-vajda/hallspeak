@@ -1,4 +1,4 @@
-import type { AiKeyCheck, AiVoiceOptions, AiVoiceProviderId } from '@hallspeak/contract/schemas';
+import type { AiKeyCheck, AiVoicePresets, AiVoiceProviderId } from '@hallspeak/contract/schemas';
 import type { z } from 'zod';
 
 export type VoiceProviderId = z.infer<typeof AiVoiceProviderId>;
@@ -6,8 +6,7 @@ export type VoiceProviderId = z.infer<typeof AiVoiceProviderId>;
 /** `unchecked` means the provider gave no answer, which says nothing about the key. */
 export type KeyCheck = z.infer<typeof AiKeyCheck>['result'];
 
-/** The first voice is the one a new channel starts with. */
-export type VoiceOptions = z.infer<typeof AiVoiceOptions>;
+export type PresetVoice = z.infer<typeof AiVoicePresets>['voices'][number];
 
 /**
  * One speech-to-speech translation service. Nothing outside its own modules may depend on the
@@ -15,5 +14,7 @@ export type VoiceOptions = z.infer<typeof AiVoiceOptions>;
  */
 export interface AiVoiceProvider {
   checkKey(apiKey: string): Promise<KeyCheck>;
-  options: VoiceOptions;
+  languages: string[];
+  /** The first one is what a new channel starts with. Rejects without a usable answer. */
+  presetVoices(apiKey: string): Promise<PresetVoice[]>;
 }

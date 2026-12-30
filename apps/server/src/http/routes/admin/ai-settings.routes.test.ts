@@ -131,7 +131,8 @@ describe('AI settings', () => {
       ['PUT', VOICE_PATH],
       ['DELETE', VOICE_PATH],
       ['POST', `${VOICE_PATH}/check`],
-      ['GET', `${VOICE_PATH}/options`],
+      ['GET', `${VOICE_PATH}/languages`],
+      ['GET', `${VOICE_PATH}/voices`],
     ] as const) {
       expect((await api.request(path, { method })).status, `${method} ${path}`).toBe(401);
     }
@@ -176,13 +177,23 @@ describe('the AI voice key', () => {
     expect((await saveVoice({ provider: 'soniox', apiKey: VOICE_KEY })).status).toBe(400);
   });
 
-  it('is not needed to list the languages and voices', async () => {
-    const res = await request(`${VOICE_PATH}/options`);
-
-    expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({
+  it('is needed to list the voices, and not the languages', async () => {
+    const languages = await request(`${VOICE_PATH}/languages`);
+    expect(await languages.json()).toEqual({
       languages: expect.arrayContaining(['en', 'hu', 'pt-BR']),
-      voices: expect.arrayContaining([{ id: 'Kore', description: 'calm female voice' }]),
     });
+    expect((await request(`${VOICE_PATH}/voices`)).status).toBe(409);
+
+    await saveVoice({ provider: 'gemini', apiKey: VOICE_KEY });
+    const listed = { display_name: 'Kore', gender: 'female', description: 'Firm.' };
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ voices: [listed] })));
+    expect(await (await request(`${VOICE_PATH}/voices`)).json()).toEqual({
+      voices: [{ id: 'Kore', gender: 'female', description: 'Firm.' }],
+    });
+
+    vi.stubGlobal('fetch', async () => new Response('{}', { status: 500 }));
+    expect((await request(`${VOICE_PATH}/voices`)).status).toBe(502);
+    expect(logged).toContain('could not list the preset voices');
+    expect(logged).not.toContain(VOICE_KEY);
   });
 });

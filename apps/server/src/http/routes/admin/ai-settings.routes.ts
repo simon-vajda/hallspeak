@@ -14,7 +14,7 @@ import { aiVoiceProviders } from '../../../core/ai-voice/registry';
 import { logger } from '../../../lib/log';
 import { defaultHook } from '../../default-hook';
 
-const log = logger('ai-text');
+const log = logger('ai-settings');
 
 const NO_KEY = { code: 'no_key', message: 'No provider key is saved.' } as const;
 
@@ -74,6 +74,23 @@ export const adminAiSettingsRoutes = new OpenAPIHono({ defaultHook })
     return c.json({ result: await aiVoiceProviders[key.provider].checkKey(key.apiKey) }, 200);
   })
 
-  .openapi(routes.adminListAiVoiceOptions, (c) =>
-    c.json(aiVoiceProviders[aiSettings().aiVoice.provider].options, 200),
-  );
+  .openapi(routes.adminListAiVoiceLanguages, (c) =>
+    c.json({ languages: aiVoiceProviders[aiSettings().aiVoice.provider].languages }, 200),
+  )
+
+  .openapi(routes.adminListAiVoicePresets, async (c) => {
+    const key = aiVoiceKey();
+    if (!key) {
+      return c.json(NO_KEY, 409);
+    }
+    try {
+      const voices = await aiVoiceProviders[key.provider].presetVoices(key.apiKey);
+      return c.json({ voices }, 200);
+    } catch (cause) {
+      log.warn({ err: cause, provider: key.provider }, 'could not list the preset voices');
+      return c.json(
+        { code: 'provider_unavailable', message: 'The provider did not list its voices.' },
+        502,
+      );
+    }
+  });

@@ -457,7 +457,7 @@
           "languages"
         ]
       },
-      "AiVoiceOptions": {
+      "AiVoiceLanguages": {
         "type": "object",
         "properties": {
           "languages": {
@@ -465,7 +465,15 @@
             "items": {
               "type": "string"
             }
-          },
+          }
+        },
+        "required": [
+          "languages"
+        ]
+      },
+      "AiVoicePresets": {
+        "type": "object",
+        "properties": {
           "voices": {
             "type": "array",
             "items": {
@@ -474,19 +482,22 @@
                 "id": {
                   "type": "string"
                 },
+                "gender": {
+                  "type": "string"
+                },
                 "description": {
                   "type": "string"
                 }
               },
               "required": [
                 "id",
+                "gender",
                 "description"
               ]
             }
           }
         },
         "required": [
-          "languages",
           "voices"
         ]
       },
@@ -1466,25 +1477,75 @@
         }
       }
     },
-    "/admin/ai-settings/ai-voice/options": {
+    "/admin/ai-settings/ai-voice/languages": {
       "get": {
         "tags": [
           "Admin"
         ],
-        "summary": "The languages an AI voice can speak and the preset voices",
+        "summary": "The language codes an AI voice can speak",
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AiVoiceOptions"
+                  "$ref": "#/components/schemas/AiVoiceLanguages"
                 }
               }
             }
           },
           "401": {
             "description": "Sign in first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/ai-settings/ai-voice/voices": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "The preset voices a channel can use, as the provider describes them",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiVoicePresets"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No key is saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The provider did not answer or rejected the key",
             "content": {
               "application/json": {
                 "schema": {

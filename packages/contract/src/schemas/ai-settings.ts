@@ -42,10 +42,13 @@ export const AiTextLanguages = z
   .object({ languages: z.array(z.string()) })
   .openapi('AiTextLanguages');
 
-// The first voice is the one a new channel starts with.
-export const AiVoiceOptions = z
+export const AiVoiceLanguages = z
+  .object({ languages: z.array(z.string()) })
+  .openapi('AiVoiceLanguages');
+
+// The first one is what a new channel starts with.
+export const AiVoicePresets = z
   .object({
-    languages: z.array(z.string()),
-    voices: z.array(z.object({ id: z.string(), description: z.string() })),
+    voices: z.array(z.object({ id: z.string(), gender: z.string(), description: z.string() })),
   })
-  .openapi('AiVoiceOptions');
+  .openapi('AiVoicePresets');

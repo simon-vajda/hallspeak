@@ -769,14 +769,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/admin/ai-settings/ai-voice/options": {
+    "/admin/ai-settings/ai-voice/languages": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** The languages an AI voice can speak and the preset voices */
+        /** The language codes an AI voice can speak */
         get: {
             parameters: {
                 query?: never;
@@ -792,11 +792,74 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["AiVoiceOptions"];
+                        "application/json": components["schemas"]["AiVoiceLanguages"];
                     };
                 };
                 /** @description Sign in first */
                 401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai-settings/ai-voice/voices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The preset voices a channel can use, as the provider describes them */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiVoicePresets"];
+                    };
+                };
+                /** @description Sign in first */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description No key is saved */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description The provider did not answer or rejected the key */
+                502: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1574,10 +1637,13 @@ export interface components {
         AiTextLanguages: {
             languages: string[];
         };
-        AiVoiceOptions: {
+        AiVoiceLanguages: {
             languages: string[];
+        };
+        AiVoicePresets: {
             voices: {
                 id: string;
+                gender: string;
                 description: string;
             }[];
         };

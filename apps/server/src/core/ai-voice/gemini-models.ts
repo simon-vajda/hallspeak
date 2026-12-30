@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { env } from '../../env';
-import type { KeyCheck, VoiceOptions } from './provider';
+import type { KeyCheck, PresetVoice } from './provider';
 
 export const GEMINI_MODEL = 'models/gemini-4-live-translate';
 export const GEMINI_ORIGIN =
@@ -13,7 +13,7 @@ const TIMEOUT_MS = 8_000;
  * Google publishes these on the guide page of its live translation model and has no endpoint
  * that lists them. Norwegian has a second code, `nb`, for the same language.
  */
-export const GEMINI_LANGUAGES: VoiceOptions['languages'] = [
+export const GEMINI_LANGUAGES: string[] = [
   'af',
   'ak',
   'sq',
@@ -94,15 +94,28 @@ export const GEMINI_LANGUAGES: VoiceOptions['languages'] = [
   'zu',
 ];
 
-/** Preset voices that stay pleasant over an hour of speech. */
-export const GEMINI_VOICES: VoiceOptions['voices'] = [
-  { id: 'Kore', description: 'calm female voice' },
-  { id: 'Aoede', description: 'light female voice' },
-  { id: 'Sulafat', description: 'warm female voice' },
-  { id: 'Charon', description: 'even male voice' },
-  { id: 'Iapetus', description: 'clear male voice' },
-  { id: 'Algieba', description: 'smooth male voice' },
-];
+/**
+ * Preset voices that stay pleasant over an hour of speech, out of more than 2,000. Every one
+ * of them speaks every language, although Google files these under American English.
+ */
+const OFFERED_VOICES = ['Kore', 'Aoede', 'Sulafat', 'Charon', 'Iapetus', 'Algieba'];
+
+const Voices = z.object({
+  voices: z.array(
+    z.object({
+      display_name: z.string(),
+      gender: z.string().default(''),
+      description: z.string().default(''),
+    }),
+  ),
+});
+
+function request(path: string, apiKey: string): Promise<Response> {
+  return fetch(`${GEMINI_ORIGIN}/v1beta/${path}`, {
+    headers: { 'x-goog-api-key': apiKey },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+}
 
 const Refusal = z.object({
   error: z.object({ details: z.array(z.looseObject({ reason: z.string().optional() })) }),
@@ -118,10 +131,7 @@ async function namesAnInvalidKey(response: Response): Promise<boolean> {
 
 export async function checkGeminiKey(apiKey: string): Promise<KeyCheck> {
   try {
-    const response = await fetch(`${GEMINI_ORIGIN}/v1beta/${GEMINI_MODEL}`, {
-      headers: { 'x-goog-api-key': apiKey },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
+    const response = await request(GEMINI_MODEL, apiKey);
     if (response.ok) {
       return 'accepted';
     }
@@ -133,4 +143,29 @@ export async function checkGeminiKey(apiKey: string): Promise<KeyCheck> {
   } catch {
     return 'unchecked';
   }
+}
+
+/** The offered voices that Google still lists, each with the first sentence it is described by. */
+export async function geminiPresetVoices(apiKey: string): Promise<PresetVoice[]> {
+  const response = await request('voices?type=prebuilt&language_code=en-US&page_size=1000', apiKey);
+  if (!response.ok) {
+    throw new Error(`the voices endpoint answered ${response.status}`);
+  }
+  const { voices } = Voices.parse(await response.json());
+  const offered = OFFERED_VOICES.flatMap((id) => {
+    const voice = voices.find(({ display_name }) => display_name === id);
+    return voice
+      ? [
+          {
+            id,
+            gender: voice.gender,
+            description: voice.description.replace(/(?<=\.)\s.*$/s, ''),
+          },
+        ]
+      : [];
+  });
+  if (offered.length === 0) {
+    throw new Error('the voices endpoint lists none of the offered voices');
+  }
+  return offered;
 }

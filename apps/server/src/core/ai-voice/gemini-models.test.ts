@@ -1,7 +1,7 @@
 import { AiVoiceInput } from '@hallspeak/contract/schemas';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLogDestination } from '../../lib/log';
-import { checkGeminiKey, GEMINI_LANGUAGES, GEMINI_VOICES } from './gemini-models';
+import { checkGeminiKey, GEMINI_LANGUAGES, geminiPresetVoices } from './gemini-models';
 
 const KEY = 'AIza-secret-voice-key';
 
@@ -68,18 +68,52 @@ describe('checkGeminiKey', () => {
   });
 });
 
-describe('what the admin can choose from', () => {
-  it('lists only languages and voices that a channel accepts', () => {
+describe('geminiPresetVoices', () => {
+  const voice = (display_name: string) => ({
+    id: display_name.toLowerCase(),
+    display_name,
+    gender: 'female',
+    description: 'Firm, direct voice. Recommended for news.',
+  });
+  const answer = (status: number, body: unknown) =>
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(body), { status }));
+
+  it('offers the chosen voices that are still listed, the default first', async () => {
+    answer(200, { voices: [voice('Achernar'), voice('Algieba'), voice('Kore')] });
+
+    expect(await geminiPresetVoices(KEY)).toEqual([
+      { id: 'Kore', gender: 'female', description: 'Firm, direct voice.' },
+      { id: 'Algieba', gender: 'female', description: 'Firm, direct voice.' },
+    ]);
+  });
+
+  it('copes with a voice that is not described', async () => {
+    answer(200, { voices: [{ display_name: 'Kore' }] });
+
+    expect(await geminiPresetVoices(KEY)).toEqual([{ id: 'Kore', gender: '', description: '' }]);
+  });
+
+  it.each([
+    [400, {}],
+    [200, {}],
+    [200, { voices: [voice('Achernar')] }],
+  ])('rejects an answer of %i with %j, without naming the key', async (status, body) => {
+    answer(status, body);
+
+    const failure = await geminiPresetVoices(KEY).catch((cause: unknown) => cause);
+
+    expect(failure).toBeInstanceOf(Error);
+    expect(String(failure)).not.toContain(KEY);
+  });
+});
+
+describe('GEMINI_LANGUAGES', () => {
+  it('holds only codes that a channel accepts, once each', () => {
     expect(new Set(GEMINI_LANGUAGES).size).toBe(GEMINI_LANGUAGES.length);
     for (const targetLanguage of GEMINI_LANGUAGES) {
       expect(
-        AiVoiceInput.safeParse({ sourceChannelId: 1, targetLanguage, voice: null }).success,
+        AiVoiceInput.safeParse({ sourceChannelId: 1, targetLanguage, voice: 'Kore' }).success,
         targetLanguage,
-      ).toBe(true);
-    }
-    for (const { id } of GEMINI_VOICES) {
-      expect(
-        AiVoiceInput.safeParse({ sourceChannelId: 1, targetLanguage: 'en', voice: id }).success,
       ).toBe(true);
     }
   });

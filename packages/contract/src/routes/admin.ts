@@ -3,7 +3,8 @@ import {
   AiKeyCheck,
   AiSettings,
   AiTextLanguages,
-  AiVoiceOptions,
+  AiVoiceLanguages,
+  AiVoicePresets,
   SaveAiTextKeyBody,
   SaveAiVoiceKeyBody,
 } from '../schemas/ai-settings';
@@ -247,10 +248,22 @@ export const adminCheckAiVoiceKey = createRoute({
   responses: guarded({ 200: json(AiKeyCheck, 'OK'), 409: problem('No key is saved') }),
 });
 
-export const adminListAiVoiceOptions = createRoute({
+export const adminListAiVoiceLanguages = createRoute({
   method: 'get',
-  path: '/admin/ai-settings/ai-voice/options',
+  path: '/admin/ai-settings/ai-voice/languages',
   tags: TAGS,
-  summary: 'The languages an AI voice can speak and the preset voices',
-  responses: guarded({ 200: json(AiVoiceOptions, 'OK') }),
+  summary: 'The language codes an AI voice can speak',
+  responses: guarded({ 200: json(AiVoiceLanguages, 'OK') }),
+});
+
+export const adminListAiVoicePresets = createRoute({
+  method: 'get',
+  path: '/admin/ai-settings/ai-voice/voices',
+  tags: TAGS,
+  summary: 'The preset voices a channel can use, as the provider describes them',
+  responses: guarded({
+    200: json(AiVoicePresets, 'OK'),
+    409: problem('No key is saved'),
+    502: problem('The provider did not answer or rejected the key'),
+  }),
 });
