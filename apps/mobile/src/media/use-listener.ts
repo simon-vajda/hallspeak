@@ -260,11 +260,11 @@ export function useListener(
   }, []);
 
   const stop = useCallback(() => {
-    setPausedByGuest(true);
+    setPausedByGuest(live);
     setPlayback((current) =>
       current.intent === 'idle' ? current : { intent: 'idle', holdDeadline: null },
     );
-  }, []);
+  }, [live]);
 
   const holding = resolved.intent === 'holding';
 
