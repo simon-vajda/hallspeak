@@ -1,7 +1,7 @@
 import { EyeOff } from 'lucide-react';
-import { ListenerPageLink } from '@/components/speaker/listener-page-link';
+import { ListenerPageLink } from '@/components/listener-page-link';
+import type { GuestAccess } from '@/lib/studio-access';
 import { cn } from '@/lib/utils';
-import type { GuestAccess } from './speaker-studio-state';
 
 export function GuestAccessLine({
   access,

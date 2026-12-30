@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { MICRO_LABEL } from '@/components/micro-label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatElapsed, STATUS_UNKNOWN } from '@/lib/format';
+import type { GuestAccess } from '@/lib/studio-access';
 import { useSettledFlag, WITHHOLD_GRACE_MS } from '@/lib/use-settled-flag';
 import { cn } from '@/lib/utils';
 import { withheldReading } from '@/lib/withheld-reading';
-import type { GuestAccess } from './speaker-studio-state';
 
 const TICK_MS = 1000;
 

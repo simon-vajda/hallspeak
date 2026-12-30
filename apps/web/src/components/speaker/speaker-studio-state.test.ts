@@ -14,7 +14,6 @@ import {
   type BroadcastInput,
   type BroadcastState,
   broadcastState,
-  guestAccess,
   hasLostClaim,
   isBroadcasting,
   isClaimMoved,
@@ -719,13 +718,5 @@ describe('studioBadge', () => {
       'On air · muted | Connected',
       'Reconnecting… | Reconnecting…',
     ]);
-  });
-});
-
-describe('guestAccess', () => {
-  it('tells a hidden channel, a visible one and one it has not heard about apart', () => {
-    expect(guestAccess({ hidden: true, aiText: null })).toBe('hidden');
-    expect(guestAccess({ hidden: false, aiText: null })).toBe('open');
-    expect(guestAccess(null)).toBe('unknown');
   });
 });

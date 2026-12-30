@@ -1,16 +1,20 @@
+import type { ReactNode } from 'react';
 import { LiveBadge } from '@/components/live-badge';
+import type { StudioBadge } from '@/lib/studio-access';
 import { cn } from '@/lib/utils';
-import type { StudioBadge } from './speaker-studio-state';
 
 export function StudioTitle({
   eventName,
   name,
   badge,
+  children,
   className,
 }: {
   eventName: string;
   name: string;
   badge: StudioBadge;
+  /** Under the channel name. */
+  children?: ReactNode;
   className?: string;
 }) {
   return (
@@ -20,6 +24,7 @@ export function StudioTitle({
         {eventName}
       </p>
       <h1 className="mt-1 max-w-full wrap-break-word text-screen lg:mt-1.5 lg:text-hero">{name}</h1>
+      {children}
     </div>
   );
 }

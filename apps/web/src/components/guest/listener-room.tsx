@@ -11,12 +11,7 @@ import {
   showListenRings,
   statusNote,
 } from '@hallspeak/client-core/channel';
-import {
-  consumerPlan,
-  isLinkUp,
-  mayAttachConsumerTrack,
-  useLinkState,
-} from '@hallspeak/client-core/media';
+import { isLinkUp, useLinkState } from '@hallspeak/client-core/media';
 import type { SocketStatus } from '@hallspeak/client-core/socket';
 import type { components } from '@hallspeak/contract/openapi';
 import { Link } from '@tanstack/react-router';
@@ -34,7 +29,7 @@ import { VersionFooter } from '@/components/version-footer';
 import { useListenerMediaSession } from '@/lib/audio/use-listener-media-session';
 import { useMediaSessionCarrier } from '@/lib/audio/use-media-session-carrier';
 import { logError } from '@/lib/log';
-import { isSuperseded } from '@/lib/media/superseded';
+import { useChannelAudio } from '@/lib/media/use-channel-audio';
 import { cn } from '@/lib/utils';
 
 type PublicChannel = components['schemas']['PublicChannel'];
@@ -217,110 +212,16 @@ export function ListenerRoom({
     return () => clearTimeout(timer);
   }, [playback.intent, playback.holdDeadline, live, closeReason, linkConnected, wasPlaying]);
 
-  /**
-   * Producer existence is safe to gate on because it arrives independently of the guest's
-   * gesture. This is not the deadlock where the signal can only arrive after the control
-   * has already been pressed.
-   *
-   * What to open and what to close is `consumerPlan`'s decision, not this effect's: a
-   * switch, an interpreter dropping and a hold overlap, and deciding them
-   * separately here is how the previous channel's consumer gets left open.
-   */
-  const { startConsuming, stopConsuming, swapConsumer, consumedProducers } = media;
-  const consumers = media.state.consumers;
-  const activeSlug =
-    resolvedPlayback.intent === 'playing' || resolvedPlayback.intent === 'holding'
-      ? channel.slug
-      : null;
-  const online = live && linkConnected;
-  const playbackIntentRef = useRef({ activeSlug, online });
-  useLayoutEffect(() => {
-    playbackIntentRef.current = { activeSlug, online };
-  }, [activeSlug, online]);
-
-  useEffect(() => {
-    const plan = consumerPlan({
-      consumers,
-      consumedProducers,
-      activeSlug,
-      online,
-      producerId,
-      incomingProducerId,
-    });
-    for (const slug of plan.close) {
-      // Only telling the server can fail, and a socket that is already gone is the usual reason.
-      void stopConsuming(slug).catch(() => {});
-    }
-
-    const attach = (requestedSlug: string, track: MediaStreamTrack) => {
-      if (
-        !mayAttachConsumerTrack({
-          requestedSlug,
-          ...playbackIntentRef.current,
-          trackEnded: track.readyState === 'ended',
-        })
-      ) {
-        return;
-      }
-      const element = audio.current;
-      if (!element) {
-        return;
-      }
-      element.srcObject = new MediaStream([track]);
-      void element
-        .play()
-        .catch((cause) => logError('media: could not start audio playback', cause));
-    };
-
-    const report = (requestedSlug: string, cause: unknown) => {
-      // Swallowed silently, a failed consume left the screen claiming it was waiting.
-      if (
-        playbackIntentRef.current.activeSlug === requestedSlug &&
-        playbackIntentRef.current.online &&
-        !isSuperseded(cause)
-      ) {
-        logError('media: could not listen', cause);
-      }
-    };
-
-    const swap = plan.swap;
-    if (swap) {
-      void swapConsumer(swap.slug, swap.outgoing)
-        .then((track) => attach(swap.slug, track))
-        .catch((cause) => report(swap.slug, cause));
-      return;
-    }
-
-    if (!plan.consume) {
-      return;
-    }
-
-    const requestedSlug = plan.consume;
-    void startConsuming(requestedSlug)
-      .then((track) => attach(requestedSlug, track))
-      .catch((cause) => report(requestedSlug, cause));
-  }, [
-    consumers,
-    consumedProducers,
-    activeSlug,
-    online,
+  useChannelAudio({
+    audio,
+    media,
+    slug: channel.slug,
+    // A hold keeps the request, so a returned producer is consumed without another press.
+    wanted: resolvedPlayback.intent !== 'idle',
+    online: live && linkConnected,
     producerId,
     incomingProducerId,
-    startConsuming,
-    stopConsuming,
-    swapConsumer,
-  ]);
-
-  // The media session outlives this page, so without this the channel keeps playing into it and
-  // its guest keeps being counted. Through a ref, so a replaced socket does not run it early.
-  const stopConsumingRef = useRef(stopConsuming);
-  stopConsumingRef.current = stopConsuming;
-  useEffect(
-    () => () => {
-      void stopConsumingRef.current(channel.slug).catch(() => {});
-    },
-    [channel.slug],
-  );
+  });
 
   const note =
     socketError ??
