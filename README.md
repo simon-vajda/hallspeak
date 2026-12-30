@@ -18,8 +18,17 @@ Self-hosted simultaneous interpretation for live, in-person events. An interpret
 into a browser; guests in the room listen on their own phones, in their own language, with
 as little delay as the network allows.
 
-It runs happily on a NAS or a home server. You own the whole thing: no cloud services, no
-subscription, and no account registration needed for anyone except the admin.
+It runs happily on a NAS or a home server. You own the whole thing: no subscription, and no
+account registration needed for anyone except the admin.
+
+AI is optional, and you bring your own API key:
+
+- **AI voice** is for languages without an interpreter. It translates the speaker and speaks
+  to guests in their language, using Google Gemini.
+- **AI text** is an aid for interpreters. It shows them a live transcript and translation of
+  the speaker while they work, using Soniox.
+
+Without a key, nothing is sent to an AI provider.
 
 Learn more at **[hallspeak.app](https://hallspeak.app)**.
 
