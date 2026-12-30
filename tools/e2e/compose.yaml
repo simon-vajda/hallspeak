@@ -19,12 +19,12 @@ services:
     healthcheck:
       interval: 1s
 
+  # Deliberately without `depends_on`: a container's interface gets its address a second or two
+  # after it starts, and Chromium aborts requests in flight when any address changes. Started
+  # together, both settle while the server is still becoming healthy.
   proxy:
     image: caddy:2.11.9-alpine
     ports:
       - '127.0.0.1:45443:443'
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-    depends_on:
-      hallspeak:
-        condition: service_healthy

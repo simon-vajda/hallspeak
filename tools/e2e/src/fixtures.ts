@@ -4,8 +4,7 @@ import { removeStack, serverLog, startStack } from './stack';
 /** Gives every attempt its own empty server, so a retry meets the setup wizard again. */
 export const test = base.extend<{ stack: undefined }>({
   stack: [
-    // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's dependencies from this pattern and rejects any other parameter
-    async ({}, use, testInfo) => {
+    async ({ browser }, use, testInfo) => {
       // An interrupted run leaves its containers behind.
       await removeStack();
       let started = false;
@@ -13,6 +12,8 @@ export const test = base.extend<{ stack: undefined }>({
         await startStack();
         started = true;
         await use(undefined);
+        // The browser outlives the test, and so would its pages and their audio.
+        await Promise.all(browser.contexts().map((context) => context.close()));
       } finally {
         if (!started || testInfo.status !== testInfo.expectedStatus) {
           await testInfo.attach('server.log', {

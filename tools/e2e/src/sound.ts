@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
-/** Longer than the gaps of about 1.5 seconds in Chromium's fake microphone. */
-const WINDOW_MS = 2_500;
+/** Silence has to hold for all of it, so a short dropout cannot pass for a mute. */
+const WINDOW_MS = 2_000;
 const RECEIVED_WITHIN_MS = 30_000;
 
 const SOUND_DBFS = -40;
@@ -43,18 +43,18 @@ function readSound(page: Page): Promise<Reading> {
   }, WINDOW_MS);
 }
 
-export async function expectSound(page: Page): Promise<void> {
+async function expectPeak(page: Page, check: (peakDbfs: number) => void): Promise<void> {
   await expect(async () => {
     const reading = await readSound(page);
     expect(reading.playing, 'the page plays a live track').toBe(true);
-    expect(reading.peakDbfs, 'peak level in dBFS').toBeGreaterThan(SOUND_DBFS);
+    check(reading.peakDbfs);
   }).toPass({ timeout: RECEIVED_WITHIN_MS });
 }
 
-export async function expectSilence(page: Page): Promise<void> {
-  await expect(async () => {
-    const reading = await readSound(page);
-    expect(reading.playing, 'the page plays a live track').toBe(true);
-    expect(reading.peakDbfs, 'peak level in dBFS').toBeLessThan(SILENCE_DBFS);
-  }).toPass({ timeout: RECEIVED_WITHIN_MS });
+export function expectSound(page: Page): Promise<void> {
+  return expectPeak(page, (peak) => expect(peak, 'peak level in dBFS').toBeGreaterThan(SOUND_DBFS));
+}
+
+export function expectSilence(page: Page): Promise<void> {
+  return expectPeak(page, (peak) => expect(peak, 'peak level in dBFS').toBeLessThan(SILENCE_DBFS));
 }

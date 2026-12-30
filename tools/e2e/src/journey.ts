@@ -15,7 +15,6 @@ export function badge(page: Page): Locator {
   return page.getByRole('main').locator('[data-slot="badge"]');
 }
 
-/** Each role gets its own context, so no session or permission leaks between them. */
 async function openPage(browser: Browser): Promise<Page> {
   const context = await browser.newContext();
   return context.newPage();

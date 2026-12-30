@@ -1,3 +1,4 @@
+import path from 'node:path';
 import {
   type BrowserContext,
   expect,
@@ -8,11 +9,21 @@ import {
 
 type LaunchUse = Partial<PlaywrightTestOptions & PlaywrightWorkerOptions>;
 
-/** The engines that ship a fake microphone. It runs through the app's real capture path. */
+/**
+ * The engines that ship a fake microphone. It runs through the app's real capture path.
+ *
+ * Chromium plays a looped 440 Hz tone, not its default beep. The beep comes once a second and
+ * the studio samples the level every 200 ms before it allows going live, so an unlucky phase
+ * misses every beep.
+ */
 export const FAKE_MICROPHONE = {
   chromium: {
     launchOptions: {
-      args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+      args: [
+        '--use-fake-ui-for-media-stream',
+        '--use-fake-device-for-media-stream',
+        `--use-file-for-fake-audio-capture=${path.join(import.meta.dirname, 'tone.wav')}`,
+      ],
     },
   },
   firefox: {
