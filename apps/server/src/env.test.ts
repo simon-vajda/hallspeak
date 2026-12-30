@@ -98,3 +98,13 @@ describe('EnvSchema data directory', () => {
     );
   });
 });
+
+describe('EnvSchema AI voice', () => {
+  it('talks to the real provider unless a test points it elsewhere', () => {
+    expect(EnvSchema.parse({}).AI_VOICE_TEST_ENDPOINT).toBeUndefined();
+    expect(
+      EnvSchema.parse({ AI_VOICE_TEST_ENDPOINT: 'http://localhost:4100' }).AI_VOICE_TEST_ENDPOINT,
+    ).toBe('http://localhost:4100');
+    expect(EnvSchema.safeParse({ AI_VOICE_TEST_ENDPOINT: 'gemini' }).success).toBe(false);
+  });
+});

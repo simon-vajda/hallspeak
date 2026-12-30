@@ -3,7 +3,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { $api, fetchClient } from '@/api/client';
 
 type AiSettings = components['schemas']['AiSettings'];
-type KeyCheck = components['schemas']['AiTextKeyCheck']['result'];
+type KeyCheck = components['schemas']['AiKeyCheck']['result'];
 
 export const PROVIDER_NAMES = { soniox: 'Soniox' } as const satisfies Record<
   AiSettings['aiText']['provider'],

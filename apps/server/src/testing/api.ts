@@ -21,7 +21,7 @@ export async function createTestApi() {
     '../core/auth'
   );
   startAuth();
-  const { startAiSettings } = await import('../core/ai-text/settings');
+  const { startAiSettings } = await import('../core/ai-settings');
   startAiSettings(join(env.DATA_DIR, 'ai.json'));
   const { apiRoutes } = await import('../http/routes');
 

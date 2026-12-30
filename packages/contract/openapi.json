@@ -46,7 +46,7 @@
           "newPassword"
         ]
       },
-      "AiTextKeyCheck": {
+      "AiKeyCheck": {
         "type": "object",
         "properties": {
           "result": {
@@ -358,16 +358,41 @@
               "provider",
               "keySavedAt"
             ]
+          },
+          "aiVoice": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "$ref": "#/components/schemas/AiVoiceProviderId"
+              },
+              "keySavedAt": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "provider",
+              "keySavedAt"
+            ]
           }
         },
         "required": [
-          "aiText"
+          "aiText",
+          "aiVoice"
         ]
       },
       "AiTextProviderId": {
         "type": "string",
         "enum": [
           "soniox"
+        ]
+      },
+      "AiVoiceProviderId": {
+        "type": "string",
+        "enum": [
+          "gemini"
         ]
       },
       "AdminLiveEvent": {
@@ -432,6 +457,39 @@
           "languages"
         ]
       },
+      "AiVoiceOptions": {
+        "type": "object",
+        "properties": {
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "voices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "description"
+              ]
+            }
+          }
+        },
+        "required": [
+          "languages",
+          "voices"
+        ]
+      },
       "UpdateChannelBody": {
         "type": "object",
         "properties": {
@@ -487,6 +545,24 @@
         "properties": {
           "provider": {
             "$ref": "#/components/schemas/AiTextProviderId"
+          },
+          "apiKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^[!#$%&'*+.^_`|~0-9A-Za-z-]+$"
+          }
+        },
+        "required": [
+          "provider",
+          "apiKey"
+        ]
+      },
+      "SaveAiVoiceKeyBody": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/AiVoiceProviderId"
           },
           "apiKey": {
             "type": "string",
@@ -772,7 +848,47 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AiTextKeyCheck"
+                  "$ref": "#/components/schemas/AiKeyCheck"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No key is saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/ai-settings/ai-voice/check": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Ask the provider whether it accepts the saved key",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiKeyCheck"
                 }
               }
             }
@@ -1242,7 +1358,7 @@
         "tags": [
           "Admin"
         ],
-        "summary": "The AI provider and whether a key is saved — never the key",
+        "summary": "Each AI feature, its provider and whether a key is saved — never the key",
         "responses": {
           "200": {
             "description": "OK",
@@ -1339,6 +1455,36 @@
           },
           "502": {
             "description": "The provider did not answer or rejected the key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/ai-settings/ai-voice/options": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "The languages an AI voice can speak and the preset voices",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiVoiceOptions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first",
             "content": {
               "application/json": {
                 "schema": {
@@ -1492,6 +1638,84 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SaveAiTextKeyBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/ai-settings/ai-voice": {
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Remove the AI voice key",
+        "responses": {
+          "200": {
+            "description": "Removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Choose the AI voice provider and save its key",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveAiVoiceKeyBody"
               }
             }
           }

@@ -243,6 +243,7 @@ export function applyNotification(io: LifecycleServer, db: Db, notification: Not
       return;
 
     case 'ai-text-key-changed':
+    case 'ai-voice-key-changed':
       return;
 
     case 'peer-evicted': {

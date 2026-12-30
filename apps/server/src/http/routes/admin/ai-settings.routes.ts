@@ -1,12 +1,16 @@
 import * as routes from '@hallspeak/contract/routes';
 import { OpenAPIHono } from '@hono/zod-openapi';
-import { aiTextProviders } from '../../../core/ai-text/registry';
 import {
+  aiSettings,
   aiTextKey,
-  aiTextSettings,
+  aiVoiceKey,
   removeAiTextKey,
+  removeAiVoiceKey,
   saveAiTextKey,
-} from '../../../core/ai-text/settings';
+  saveAiVoiceKey,
+} from '../../../core/ai-settings';
+import { aiTextProviders } from '../../../core/ai-text/registry';
+import { aiVoiceProviders } from '../../../core/ai-voice/registry';
 import { logger } from '../../../lib/log';
 import { defaultHook } from '../../default-hook';
 
@@ -14,19 +18,17 @@ const log = logger('ai-text');
 
 const NO_KEY = { code: 'no_key', message: 'No provider key is saved.' } as const;
 
-const settings = () => ({ aiText: aiTextSettings() });
-
 export const adminAiSettingsRoutes = new OpenAPIHono({ defaultHook })
-  .openapi(routes.adminGetAiSettings, (c) => c.json(settings(), 200))
+  .openapi(routes.adminGetAiSettings, (c) => c.json(aiSettings(), 200))
 
   .openapi(routes.adminSaveAiTextKey, (c) => {
     saveAiTextKey(c.req.valid('json'));
-    return c.json(settings(), 200);
+    return c.json(aiSettings(), 200);
   })
 
   .openapi(routes.adminRemoveAiTextKey, (c) => {
     removeAiTextKey();
-    return c.json(settings(), 200);
+    return c.json(aiSettings(), 200);
   })
 
   .openapi(routes.adminCheckAiTextKey, async (c) => {
@@ -52,4 +54,26 @@ export const adminAiSettingsRoutes = new OpenAPIHono({ defaultHook })
         502,
       );
     }
-  });
+  })
+
+  .openapi(routes.adminSaveAiVoiceKey, (c) => {
+    saveAiVoiceKey(c.req.valid('json'));
+    return c.json(aiSettings(), 200);
+  })
+
+  .openapi(routes.adminRemoveAiVoiceKey, (c) => {
+    removeAiVoiceKey();
+    return c.json(aiSettings(), 200);
+  })
+
+  .openapi(routes.adminCheckAiVoiceKey, async (c) => {
+    const key = aiVoiceKey();
+    if (!key) {
+      return c.json(NO_KEY, 409);
+    }
+    return c.json({ result: await aiVoiceProviders[key.provider].checkKey(key.apiKey) }, 200);
+  })
+
+  .openapi(routes.adminListAiVoiceOptions, (c) =>
+    c.json(aiVoiceProviders[aiSettings().aiVoice.provider].options, 200),
+  );

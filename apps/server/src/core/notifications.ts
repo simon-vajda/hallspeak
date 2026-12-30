@@ -89,6 +89,7 @@ export type Notification =
       eventId: number;
     }
   | { type: 'ai-text-key-changed' }
+  | { type: 'ai-voice-key-changed' }
   | { type: 'ai-text-status'; channelId: number; socketId: string; status: AiTextStatus }
   | { type: 'ai-text-update'; channelId: number; socketId: string; update: AiTextUpdate }
   | { type: 'peer-evicted'; socketId: string; reason: EvictionReason }

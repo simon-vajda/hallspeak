@@ -114,7 +114,61 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["AiTextKeyCheck"];
+                        "application/json": components["schemas"]["AiKeyCheck"];
+                    };
+                };
+                /** @description Sign in first */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description No key is saved */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai-settings/ai-voice/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask the provider whether it accepts the saved key */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiKeyCheck"];
                     };
                 };
                 /** @description Sign in first */
@@ -569,7 +623,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The AI provider and whether a key is saved — never the key */
+        /** Each AI feature, its provider and whether a key is saved — never the key */
         get: {
             parameters: {
                 query?: never;
@@ -698,6 +752,51 @@ export interface paths {
                 };
                 /** @description The provider did not answer or rejected the key */
                 502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai-settings/ai-voice/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The languages an AI voice can speak and the preset voices */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiVoiceOptions"];
+                    };
+                };
+                /** @description Sign in first */
+                401: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -880,6 +979,93 @@ export interface paths {
         };
         post?: never;
         /** Remove the AI text key */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiSettings"];
+                    };
+                };
+                /** @description Sign in first */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai-settings/ai-voice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose the AI voice provider and save its key */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SaveAiVoiceKeyBody"];
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiSettings"];
+                    };
+                };
+                /** @description Invalid body */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Sign in first */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Remove the AI voice key */
         delete: {
             parameters: {
                 query?: never;
@@ -1294,7 +1480,7 @@ export interface components {
             currentPassword: string;
             newPassword: string;
         };
-        AiTextKeyCheck: {
+        AiKeyCheck: {
             /** @enum {string} */
             result: "accepted" | "rejected" | "unchecked";
         };
@@ -1365,9 +1551,15 @@ export interface components {
                 provider: components["schemas"]["AiTextProviderId"];
                 keySavedAt: number | null;
             };
+            aiVoice: {
+                provider: components["schemas"]["AiVoiceProviderId"];
+                keySavedAt: number | null;
+            };
         };
         /** @enum {string} */
         AiTextProviderId: "soniox";
+        /** @enum {string} */
+        AiVoiceProviderId: "gemini";
         AdminLiveEvent: {
             eventId: number;
             channels: components["schemas"]["AdminLiveChannel"][];
@@ -1381,6 +1573,13 @@ export interface components {
         };
         AiTextLanguages: {
             languages: string[];
+        };
+        AiVoiceOptions: {
+            languages: string[];
+            voices: {
+                id: string;
+                description: string;
+            }[];
         };
         UpdateChannelBody: {
             name?: string;
@@ -1397,6 +1596,10 @@ export interface components {
         };
         SaveAiTextKeyBody: {
             provider: components["schemas"]["AiTextProviderId"];
+            apiKey: string;
+        };
+        SaveAiVoiceKeyBody: {
+            provider: components["schemas"]["AiVoiceProviderId"];
             apiKey: string;
         };
         PublicChannelView: {
