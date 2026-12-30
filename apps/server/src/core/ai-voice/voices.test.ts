@@ -724,6 +724,47 @@ describe('a session that is about to end', () => {
     expect(control()).toEqual({ state: 'speaking' });
   });
 
+  it('hands over after a mute that fell between the notice and the end', async () => {
+    const { source, session } = await speaking();
+    session.options.onExpiring(50 * SECOND);
+    await pass();
+    voices.setMuted(englishId, true);
+    await pass(5 * SECOND);
+    expect(running()).toEqual([session]);
+
+    voices.setMuted(englishId, false);
+    await pass();
+    expect(running()).toHaveLength(2);
+    latest().ready();
+    await say(source, 0, 400);
+    await say(source, 7, 200);
+    expect(session.heardSpeech).not.toContain(7);
+    expect(latest().heardSpeech).toContain(7);
+  });
+
+  it('hands over when the notice comes while the last sentence is finished', async () => {
+    const { source, session } = await speaking();
+    await muteSource(source);
+    session.options.onExpiring(50 * SECOND);
+    await pass(SECOND);
+    expect(running()).toEqual([session]);
+    await unmuteSource(source);
+    expect(running()).toHaveLength(2);
+  });
+
+  it('hears the speaker again when the codec failed beside the next one', async () => {
+    const { source, session } = await speaking();
+    session.options.onExpiring(50 * SECOND);
+    await muteSource(source);
+    codec.broken = true;
+    await unmuteSource(source);
+    codec.broken = false;
+    await pass(5 * SECOND);
+    latest().ready();
+    await say(source, 7, 100);
+    expect(latest().heardSpeech).toContain(7);
+  });
+
   it('is not replaced while nothing is sent to it', async () => {
     const { session } = await speaking();
     voices.setMuted(englishId, true);
@@ -829,6 +870,22 @@ describe('failures', () => {
     latest().ready();
     await pass();
     expect(running().map(({ options }) => options.targetLanguage)).toEqual(['de', 'en']);
+  });
+
+  it('does not let voices wake each other when credit is refused after the setup', async () => {
+    const germanId = addVoice('german', 'de');
+    await sourceOnAir();
+    await listen('one');
+    await listen('two', germanId);
+    for (let round = 0; round < 20; round += 1) {
+      for (const session of running()) {
+        session.ready();
+        await pass();
+        session.fail('no_credit');
+        await pass();
+      }
+    }
+    expect(opened.length).toBeLessThanOrEqual(4);
   });
 
   it('asks for a key before the event, and starts once there is one', async () => {

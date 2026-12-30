@@ -81,6 +81,8 @@ interface OpenSession {
   /** When it last received sound of the speaker, and last returned speech. */
   heardAt: number;
   spokeAt: number;
+  /** When the provider ends it, once it has said so, which it does a single time. */
+  expiresAt: number | null;
 }
 
 type TimerName = 'linger' | 'retry' | 'renewal' | 'reopen' | 'quietStart' | 'idleSession';
@@ -123,7 +125,6 @@ export class Voice {
   private current: OpenSession | null = null;
   /** Set up to follow `current` before the provider ends it. */
   private next: OpenSession | null = null;
-  private switchBy = 0;
   /** Finishing its last sentence after `current` has taken over, whose sound is held back. */
   private previous: OpenSession | null = null;
   private held: Int16Array[] = [];
@@ -261,6 +262,8 @@ export class Voice {
     }
     if (!this.current) {
       this.connect();
+    } else if (this.current.expiresAt !== null && !this.next && !this.renewal) {
+      this.renew();
     }
   }
 
@@ -392,7 +395,8 @@ export class Voice {
       return;
     }
     this.pause = levelOf(sound) < PAUSE_LEVEL ? this.pause + sound.length : 0;
-    if (this.next?.ready && (this.pause >= PAUSE_SAMPLES || Date.now() >= this.switchBy)) {
+    const switchBy = (this.current?.expiresAt ?? 0) - SWITCH_MARGIN_MS;
+    if (this.next?.ready && (this.pause >= PAUSE_SAMPLES || Date.now() >= switchBy)) {
       this.switchSession(this.next);
     }
     if (this.current) {
@@ -426,6 +430,7 @@ export class Voice {
       ready: false,
       heardAt: now,
       spokeAt: 0,
+      expiresAt: null,
     };
     const { setup } = this.input as VoiceInput;
     log.info(
@@ -490,18 +495,16 @@ export class Voice {
   }
 
   private expiring(opened: OpenSession, remainingMs: number): void {
+    opened.expiresAt = Date.now() + remainingMs;
     if (opened !== this.current || this.next) {
       return;
     }
-    if (!this.feeding) {
-      if (this.settlingSince === null) {
-        this.closeSessions('expired');
-        this.setPhase('idle');
-      }
-      return;
+    if (this.feeding) {
+      this.renew();
+    } else if (this.settlingSince === null) {
+      this.closeSessions('expired');
+      this.setPhase('idle');
     }
-    this.switchBy = Date.now() + Math.max(0, remainingMs - SWITCH_MARGIN_MS);
-    this.renew();
   }
 
   private renew(): void {
@@ -564,6 +567,7 @@ export class Voice {
       // The provider ended the session before a pause came.
       this.current = next;
       this.next = null;
+      this.host.onChange();
       return;
     }
     if (this.input?.muted || this.input?.source !== 'live') {

@@ -62,6 +62,7 @@ export class AiVoices {
   /** One key serves every voice, so what one finds out about it holds for all. */
   private problem: KeyProblem | null = null;
   private problemAt = 0;
+  private wokenAt = 0;
   private probe: VoiceSession | null = null;
   private probeTimer: NodeJS.Timeout | null = null;
 
@@ -270,8 +271,13 @@ export class AiVoices {
     this.problem = problem;
     if (!problem) {
       this.stopProbe();
-      for (const voice of this.voices.values()) {
-        voice.retryNow();
+      // A provider may accept a session and refuse it only afterwards. Without a limit the
+      // voices would then go on waking each other.
+      if (Date.now() - this.wokenAt >= SLOW_RETRY_MS) {
+        this.wokenAt = Date.now();
+        for (const voice of this.voices.values()) {
+          voice.retryNow();
+        }
       }
     }
     this.schedule();
