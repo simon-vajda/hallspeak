@@ -49,6 +49,16 @@ Two consequences that are easy to get wrong:
   A room full of guests never feels it; only a caller that is guessing pays. It throttles and
   never bans — two hundred people in a room share one NAT address.
 
+## The one exception
+
+A disabled **AI voice channel** answers its *current* speaker code with `403 channel_disabled`, so
+that its control page can say that the channel is switched off and open again by itself. It gives
+nothing away: whoever holds the code already knows that the channel exists. It applies only while
+the event is enabled. A wrong or replaced code, no code, a hidden channel and any interpreted
+channel keep the identical 404, and the parity test covers each of them.
+
+Asking again every five seconds costs the control page nothing, because only a 404 is charged.
+
 ## Related
 
 - `AGENTS.md` carries the rule and points here.

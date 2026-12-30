@@ -58,7 +58,7 @@ warnings (a transport that never connected, a producer receiving no RTP, a consu
 sending none), worker death and replacement, room-creation failure, socket handler
 timeouts, unhandled errors, and a per-channel timeline of going on air and off air with
 the listener count at each boundary and the peak between them, and the opening and closing of
-each AI text stream. The timeline's cost is
+each AI text stream and AI voice session. The timeline's cost is
 flat per event — there is no record per listener at this level — so a healthy
 hundred-listener event and a healthy five-listener one produce comparable volume. The silent-failure
 warnings are per connection, so a deployment carrying no audio at all is loud in
@@ -136,6 +136,36 @@ the closing line carries how long it was open and a `reason`:
 
 The words themselves are never logged, so a wrong translation cannot be diagnosed from a log.
 
+## "The AI voice says nothing"
+
+First ask whether the channel carries the `AI voice` mark, and whether its source can be heard. A
+silent source is an ordinary audio problem, and the voice follows it. Then ask what the control page
+says: it names the cause in every state.
+
+An AI voice appears in the channel timeline like an interpreter. Behind it, every session with the
+provider writes `AI voice session opened` and `AI voice session closed`, with the event, the
+channel, the language and a session number, and the closing line carries `durationMs` and a
+`reason`:
+
+- **On air, and no opened line.** Nobody was listening, the voice or its source was muted, or no key
+  is saved.
+- **`nobody is listening`.** The last guest left at least 20 seconds earlier.
+- **`key_rejected` or `no_credit`.** The admin has to act. It is tried again every minute.
+- **`temporary`, repeating.** The server cannot reach the provider, or the provider stopped
+  answering; the warning `the provider stopped answering a session` tells the second. It is tried
+  again after 1, 2, 4, 8 and 16 seconds, then every 30.
+- **`refused`.** The provider will not take the request, usually because it dropped the language or
+  the voice. It is tried again every minute.
+- **Two sessions overlapping, about once an hour.** Normal. The provider limits a session to an
+  hour, and the next one takes over at a pause in the speech.
+- **Opened, no closed line, guests hear nothing.** The provider hears no speech, or guests have an
+  ordinary transport problem: check for a silent-consumer warning.
+- **`could not load the audio codec`.** Only AI voices are affected. The image is damaged or was
+  built for another kind of processor.
+
+The words are never logged, so a wrong translation cannot be diagnosed from a log. Songs are a known
+weak spot: the voice may invent a sentence, which is why the guide asks operators to mute it.
+
 ## Capacity, and why the number is soft
 
 Community figures put a mediasoup worker at roughly 500 audio consumers on cloud-class
@@ -144,6 +174,10 @@ event**. This is an extrapolation, not a measurement — nobody has benchmarked 
 an N100 or comparable — so treat it as something to document and test against rather than
 a fact. Whatever the real number is, an event that exceeds it degrades along the ladder
 above rather than failing outright.
+
+Each AI voice adds the work of decoding and encoding one channel, in the server's own process rather
+than in a worker: about 3% of a core on an Apple M-series computer, whatever the size of the
+audience. A saturated main thread shows as rung 4 of the ladder, for every event at once.
 
 ## Two things that are not the cause
 

@@ -6,7 +6,8 @@ description: Show interpreters what the speaker is saying, transcribed and machi
 AI text is an optional aid for interpreters. While they are on air, the speaker studio shows
 what is being said on another channel, translated into their language. It is machine text and can
 be wrong.
-Guests never see it, and it makes no audio.
+Guests never see it, and it makes no audio. For a language nobody can interpret, see
+[AI voice](/getting-started/ai-voice/).
 
 It needs an account with [Soniox](https://soniox.com), a paid service outside your server.
 Without a key nothing is sent anywhere.
@@ -16,7 +17,7 @@ Without a key nothing is sent anywhere.
 ### 1. Save a key
 
 Create an API key in the Soniox console and add credit to the account. In Hallspeak, sign in,
-open the menu under your username, choose **AI settings** and save the key. The page checks it
+open the menu under your username, choose **AI settings** and save the key under **AI text**. The page checks it
 with Soniox and says whether it is accepted.
 
 A Soniox key belongs to one region. Hallspeak uses the default one, so a key made for another
@@ -34,7 +35,7 @@ from the mixer.
 Edit the channel an interpreter speaks on, switch on **AI text**, and choose the source channel
 and the language to translate into.
 
-Names and terms come out better if Soniox knows them. **AI text context**, in the event's own
+Names and terms come out better if Soniox knows them. **AI context**, in the event's own
 settings, takes a few sentences: the topic, the names of the speakers, unusual words.
 
 ### 4. Try it
@@ -59,7 +60,7 @@ language is another connection and is charged separately.
 ## What leaves your server
 
 Hallspeak sends Soniox the audio of the source channel, the language to translate into and the
-event's AI text context. It sends no audio of the interpreters, and nothing about guests.
+event's AI context. It sends no audio of the interpreters, and nothing about guests.
 
 Tell the people who speak on a source channel that an outside company processes their voice.
 Soniox describes what it keeps in its [security and privacy](https://docs.soniox.com/security-and-privacy)
