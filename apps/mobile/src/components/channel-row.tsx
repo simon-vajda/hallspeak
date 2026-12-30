@@ -1,3 +1,4 @@
+import { AI_VOICE_LABEL } from '@hallspeak/client-core/channel';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ChannelReading } from '@/screens/event-view';
 import { channelReadingAccessibleLabel, channelReadingLabel } from '@/screens/event-view';
@@ -5,6 +6,7 @@ import { useColors, useSurfaces } from '@/theme/provider';
 import { connectedListShape } from '@/theme/shape';
 import { radius, withAlpha } from '@/theme/tokens';
 import { type } from '@/theme/typography';
+import { AiVoiceChip } from './ai-voice-chip';
 import { Icon } from './icon';
 import { LiveDot } from './live-dot';
 import { pressOpacity, ripple } from './press';
@@ -26,12 +28,14 @@ const TARGET = IOS ? 44 : 52;
  */
 export function ChannelRow({
   name,
+  aiVoice,
   reading,
   index,
   count,
   onPress,
 }: {
   name: string;
+  aiVoice: boolean;
   reading: ChannelReading;
   index: number;
   count: number;
@@ -45,7 +49,7 @@ export function ChannelRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={name}
+      accessibilityLabel={aiVoice ? `${name}, ${AI_VOICE_LABEL}` : name}
       accessibilityHint={channelReadingAccessibleLabel(reading)}
       onPress={onPress}
       android_ripple={ripple(withAlpha(onAir ? colors.live : colors.foreground, 0.14))}
@@ -75,12 +79,19 @@ export function ChannelRow({
     >
       <LiveDot tone={onAir ? 'live' : 'offline'} />
       <View style={channelRowStyles.text}>
-        <Text
-          numberOfLines={1}
-          style={[type.subtitle, { color: onAir ? colors.foreground : colors.mutedForeground }]}
-        >
-          {name}
-        </Text>
+        <View style={styles.nameLine}>
+          <Text
+            numberOfLines={1}
+            style={[
+              type.subtitle,
+              styles.name,
+              { color: onAir ? colors.foreground : colors.mutedForeground },
+            ]}
+          >
+            {name}
+          </Text>
+          {aiVoice ? <AiVoiceChip /> : null}
+        </View>
         <Text
           style={[
             type.note,
@@ -136,6 +147,15 @@ export const channelRowStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  // Wraps, so a long name moves the chip below it instead of cutting either.
+  nameLine: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: 9,
+    rowGap: 3,
+  },
+  name: { flexShrink: 1 },
   // Half the box rather than `radius.full`: Android drops a radius that far past the view's
   // own size on a small square, and the affordance renders as a hard square.
   targetDisc: {

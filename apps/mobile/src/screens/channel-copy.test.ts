@@ -113,6 +113,44 @@ describe('channel copy', () => {
     }
   });
 
+  describe('of an AI voice', () => {
+    const AI = { ...LIVE_AND_FLOWING, kind: 'ai_voice', requested: true } as const;
+
+    it('never speaks of an interpreter', () => {
+      for (const voice of ['starting', 'interrupted', null] as const) {
+        for (const muted of [true, false, null]) {
+          for (const state of [
+            {},
+            { live: false },
+            { live: false, closeReason: 'dropped' },
+          ] as const) {
+            expect(channelCopy({ ...AI, ...state, voice, muted }).note ?? '').not.toMatch(
+              /interpreter/i,
+            );
+          }
+        }
+      }
+    });
+
+    it('explains the silence, also while the consumer is still being opened', () => {
+      for (const isPlaying of [true, false]) {
+        expect(channelCopy({ ...AI, isPlaying, voice: 'starting' })).toMatchObject({
+          badge: 'On air · starting',
+          note: 'The AI voice is starting. The first words can take a few seconds.',
+        });
+        expect(channelCopy({ ...AI, isPlaying, voice: 'interrupted' }).badge).toBe(
+          'Voice interrupted',
+        );
+      }
+    });
+
+    it('does not tell a guest who has not pressed Listen that the voice is starting', () => {
+      expect(
+        channelCopy({ ...AI, requested: false, isPlaying: false, voice: 'starting' }),
+      ).toMatchObject({ badge: 'On air', note: READY_NOTE });
+    });
+  });
+
   it('says audio resumes by itself while holding, and claims none is arriving', () => {
     const note = channelCopy({ ...LIVE_AND_FLOWING, live: false, holding: true }).note;
 
@@ -124,5 +162,6 @@ describe('channel copy', () => {
     expect(targetLabel('unavailable')).toBe('Listen');
     expect(targetLabel('playing')).toBe('Stop listening');
     expect(targetLabel('holding')).toBe('Holding');
+    expect(targetLabel('waiting')).toBe('Stop waiting');
   });
 });

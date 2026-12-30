@@ -166,6 +166,7 @@ export default function EventScreen() {
                     <ChannelRow
                       key={channel.slug}
                       name={channel.name}
+                      aiVoice={channel.kind === 'ai_voice'}
                       reading={channelReadingFor(
                         currentChannelStatus(channelStatuses[channel.slug], channel.online),
                       )}

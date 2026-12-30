@@ -1,4 +1,8 @@
-import type { ListenActionState } from '@hallspeak/client-core/channel';
+import {
+  type ListenActionState,
+  playbackTitle,
+  type VoiceFacts,
+} from '@hallspeak/client-core/channel';
 
 export interface NowPlaying {
   /** The channel, which is what a guest chose. */
@@ -45,6 +49,7 @@ export function systemControls(input: {
   /** A resumed consumer exists, not that the target was pressed. */
   isPlaying: boolean;
   channelName: string;
+  kind?: VoiceFacts['kind'];
   eventName: string;
 }): SystemControls {
   if (!input.listening && !input.paused) {
@@ -53,7 +58,12 @@ export function systemControls(input: {
 
   return {
     active: true,
-    nowPlaying: { title: input.channelName, artist: input.eventName },
-    playing: input.actionState === 'playing' && input.isPlaying,
+    nowPlaying: {
+      title: playbackTitle({ name: input.channelName, kind: input.kind }),
+      artist: input.eventName,
+    },
+    // An AI voice that is silent for a moment keeps its consumer, so the control stays Pause.
+    playing:
+      (input.actionState === 'playing' || input.actionState === 'waiting') && input.isPlaying,
   };
 }

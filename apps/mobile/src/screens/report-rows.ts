@@ -1,9 +1,10 @@
-import type { ReportCategory } from '@hallspeak/client-core/channel';
+import { type ReportCategory, reportCopy, selfCheck } from '@hallspeak/client-core/channel';
 
 export type { ReportRowState, SelfCheck } from '@hallspeak/client-core/channel';
 export {
   LOW_VOLUME,
   REPORT_DISABLE_MS,
+  reportCopy,
   reportRows,
   selfCheck,
 } from '@hallspeak/client-core/channel';
@@ -20,7 +21,6 @@ export const REPORT_SHEET_TITLE = 'Report a problem';
 export const UPDATE_REPORT_TITLE = 'Update report';
 export const CHECK_FIRST_TITLE = 'Check first';
 export const YOUR_VOLUME_LABEL = 'Phone volume';
-export const INTERPRETER_LABEL = 'The interpreter';
 export const WHAT_IS_WRONG_TITLE = 'What is wrong';
 /**
  * The positive signal sits *above* the categories once this connection has an open report,
@@ -32,8 +32,6 @@ export const STILL_A_PROBLEM_TITLE = 'Still having a problem?';
 
 export const SENT_CONFIRMATION_BODY =
   'Reports are anonymous and counted together with other listeners\u2019. They clear after five minutes, and nothing comes back to you.';
-export const RESOLVED_CONFIRMATION_BODY =
-  'The interpreter sees your confirmation without learning who sent it.';
 export const DONE_LABEL = 'Done';
 
 /**
@@ -48,8 +46,6 @@ export function hasOpenReport(state: SendState, open: boolean): boolean {
 export function reportSheetTitle(open: boolean): string {
   return open ? UPDATE_REPORT_TITLE : REPORT_SHEET_TITLE;
 }
-export const REPORT_FOOTER =
-  'Nothing identifies you, and the interpreter sees a count rather than a message.';
 
 /** The states a send can be in. A refusal names the category it was refused for, so the
  * message lands on the row that was pressed rather than as a failure of the sheet. */
@@ -81,12 +77,13 @@ export const ALL_REPORT_SHEET_COPY: string[] = [
   UPDATE_REPORT_TITLE,
   CHECK_FIRST_TITLE,
   YOUR_VOLUME_LABEL,
-  INTERPRETER_LABEL,
   WHAT_IS_WRONG_TITLE,
   IS_IT_FIXED_TITLE,
   STILL_A_PROBLEM_TITLE,
   SENT_CONFIRMATION_BODY,
-  RESOLVED_CONFIRMATION_BODY,
   DONE_LABEL,
-  REPORT_FOOTER,
+  ...(['interpreted', 'ai_voice'] as const).flatMap((kind) => [
+    ...Object.values(reportCopy(kind)),
+    selfCheck({ muted: null, live: false, kind }).voiceOf,
+  ]),
 ];

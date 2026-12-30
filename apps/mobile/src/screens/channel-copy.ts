@@ -1,10 +1,13 @@
 import {
+  AI_VOICE_LABEL,
+  AI_VOICE_NOTE,
   badgeLabel,
   type ListenActionState,
   type ListenBadgeInput,
   type ListenNoteInput,
   playTargetLabel,
   statusNote,
+  type VoiceFacts,
 } from '@hallspeak/client-core/channel';
 
 /**
@@ -47,7 +50,7 @@ export function channelCopy(input: (ListenBadgeInput & ListenNoteInput) | 'unkno
   if (input.linkConnected && !input.holding) {
     if (!input.live) {
       note = OFFLINE_NOTE;
-    } else if (!input.isPlaying) {
+    } else if (!input.isPlaying && (note === null || input.muted === true)) {
       note = READY_NOTE;
     }
   }
@@ -75,6 +78,12 @@ export function targetLabel(state: ListenActionState): string {
 
 const BOOLEANS = [true, false];
 const MUTES: (boolean | null)[] = [true, false, null];
+const VOICES: (VoiceFacts & { requested?: boolean })[] = [
+  { kind: 'interpreted' },
+  ...(['starting', 'interrupted', null] as const).flatMap((voice) =>
+    BOOLEANS.map((requested) => ({ kind: 'ai_voice' as const, voice, requested })),
+  ),
+];
 const REASONS: (ListenNoteInput['closeReason'] | undefined)[] = ['ended', 'dropped', undefined];
 
 /** Every badge and note the shared state can produce, so the test cannot miss one. */
@@ -87,16 +96,19 @@ function everyState(): ChannelCopy[] {
         for (const linkConnected of BOOLEANS) {
           for (const isPlaying of BOOLEANS) {
             for (const closeReason of REASONS) {
-              all.push(
-                channelCopy({
-                  live,
-                  muted,
-                  holding,
-                  linkConnected,
-                  isPlaying,
-                  ...(closeReason === undefined ? {} : { closeReason }),
-                }),
-              );
+              for (const voice of VOICES) {
+                all.push(
+                  channelCopy({
+                    ...voice,
+                    live,
+                    muted,
+                    holding,
+                    linkConnected,
+                    isPlaying,
+                    ...(closeReason === undefined ? {} : { closeReason }),
+                  }),
+                );
+              }
             }
           }
         }
@@ -107,7 +119,13 @@ function everyState(): ChannelCopy[] {
   return all;
 }
 
-const ACTION_STATES: ListenActionState[] = ['unavailable', 'ready', 'playing', 'holding'];
+const ACTION_STATES: ListenActionState[] = [
+  'unavailable',
+  'ready',
+  'playing',
+  'holding',
+  'waiting',
+];
 
 /** Everything above, flattened, so the test cannot miss a string by forgetting to list it. */
 export const ALL_CHANNEL_COPY: string[] = [
@@ -115,6 +133,8 @@ export const ALL_CHANNEL_COPY: string[] = [
     [badge, accessibleBadge, note].filter((value): value is string => value !== null),
   ),
   ...ACTION_STATES.map(targetLabel),
+  AI_VOICE_LABEL,
+  AI_VOICE_NOTE,
   LOADING_TARGET_LABEL,
   STOP_LABEL,
   TRY_AGAIN_LABEL,

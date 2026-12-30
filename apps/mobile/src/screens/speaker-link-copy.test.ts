@@ -39,6 +39,12 @@ describe('speaker-link copy', () => {
     expect(speakerLinkCopy('church.example:8443').body).toContain('church.example:8443');
   });
 
+  it('fits a control page as well as a studio', () => {
+    const { body } = speakerLinkCopy('church.example');
+    expect(body).toContain('speaker studio');
+    expect(body).toContain('control page');
+  });
+
   it('never has a place to put the speaker code', () => {
     expect(speakerLinkCopy.length).toBe(1);
   });

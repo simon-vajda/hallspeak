@@ -1,4 +1,4 @@
-import { showListenRings } from '@hallspeak/client-core/channel';
+import { AI_VOICE_NOTE, showListenRings } from '@hallspeak/client-core/channel';
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect } from 'react';
@@ -8,6 +8,7 @@ import { channelQueryOptions } from '@/api/queries';
 import { systemControls } from '@/audio/now-playing';
 import { useNowPlaying } from '@/audio/use-now-playing';
 import { ActionButton } from '@/components/action-button';
+import { AiVoiceChip } from '@/components/ai-voice-chip';
 import { ConnectionLine } from '@/components/connection-line';
 import { ErrorState } from '@/components/error-state';
 import { GlassSurface } from '@/components/glass-surface';
@@ -90,8 +91,12 @@ export default function ChannelScreen() {
   // Intent is reconciled against the live facts rather than toggled by the press, so a
   // broadcast ending clears it, an interpreter dropping holds it, and a lost link outlives
   // it — the audio resumes by itself rather than asking the guest to press Listen again.
+  const kind = view?.channel.kind;
+  const voice = channelStatus?.voice ?? null;
   const listener = useListener({
     slug,
+    kind,
+    voice,
     live: channelStatus?.online ?? false,
     muted: channelStatus?.muted ?? null,
     producerId: channelStatus?.producerId ?? null,
@@ -108,6 +113,7 @@ export default function ChannelScreen() {
       actionState: listener.actionState,
       isPlaying: listener.isPlaying,
       channelName: view?.channel.name ?? '',
+      kind,
       eventName: view?.event.name ?? '',
     }),
     { onPlay: listener.start, onPause: listener.stop },
@@ -143,6 +149,9 @@ export default function ChannelScreen() {
     channelStatus === undefined
       ? 'unknown'
       : {
+          kind,
+          voice,
+          requested: listener.listening,
           live: channelStatus.online,
           muted: channelStatus.muted,
           holding: listener.holding,
@@ -183,9 +192,22 @@ export default function ChannelScreen() {
         </View>
 
         {view ? (
-          <Text numberOfLines={2} style={[type.hero, styles.centred, { color: colors.foreground }]}>
-            {view.channel.name}
-          </Text>
+          <View style={styles.name}>
+            <Text
+              numberOfLines={2}
+              style={[type.hero, styles.centred, { color: colors.foreground }]}
+            >
+              {view.channel.name}
+            </Text>
+            {kind === 'ai_voice' ? (
+              <>
+                <AiVoiceChip />
+                <Text style={[type.note, styles.centred, { color: colors.mutedForeground }]}>
+                  {AI_VOICE_NOTE}
+                </Text>
+              </>
+            ) : null}
+          </View>
         ) : (
           <PlaceholderLine step="hero" width={180} centred />
         )}
@@ -194,12 +216,17 @@ export default function ChannelScreen() {
           label={loading ? LOADING_TARGET_LABEL : targetLabel(listener.actionState)}
           active={listener.actionState === 'playing'}
           loading={listener.actionState === 'holding'}
+          waiting={listener.actionState === 'waiting'}
           // Muting stops new pulses while the existing rings settle into the target.
-          rings={showListenRings(listener.isPlaying, channelStatus?.muted ?? null)}
+          rings={showListenRings(listener.isPlaying, channelStatus?.muted ?? null, voice)}
           muted={channelStatus?.muted === true}
           disabled={loading || listener.actionState === 'unavailable'}
           busy={loading}
-          onPress={listener.actionState === 'playing' ? listener.stop : listener.start}
+          onPress={
+            listener.actionState === 'playing' || listener.actionState === 'waiting'
+              ? listener.stop
+              : listener.start
+          }
         />
 
         {/* Keep the slot's height stable, but show its contents only after Listen. Pausing
@@ -278,6 +305,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
   },
   centred: { textAlign: 'center' },
+  name: { alignItems: 'center', gap: 9 },
   badgeSlot: { minHeight: 34, justifyContent: 'center' },
   lineSlot: { minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 8 },
   noteSlot: { minHeight: 40, justifyContent: 'center' },
