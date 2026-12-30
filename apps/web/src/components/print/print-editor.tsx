@@ -1,3 +1,4 @@
+import { AI_VOICE_LABEL } from '@hallspeak/client-core/channel';
 import type { components } from '@hallspeak/contract/openapi';
 import { Link } from '@tanstack/react-router';
 import { ChevronLeft } from 'lucide-react';
@@ -18,11 +19,13 @@ import {
   cutNote,
   fieldWarnings,
   languagesHint,
+  MARK_HINT,
+  markWarning,
   TEMPLATE_COPY,
 } from '@/lib/print/editor-copy';
 import type { PrintSearch } from '@/lib/print/editor-search';
 import { countCuts } from '@/lib/print/fit';
-import { type PrintField, type PrintTemplate, TEMPLATE_FIELDS } from '@/lib/print/texts';
+import { editableFields, type PrintField, type PrintTemplate } from '@/lib/print/texts';
 import { A4 } from '@/lib/print/units';
 import { usePrintPdf } from '@/lib/print/use-print-pdf';
 import { usePrintTexts } from '@/lib/print/use-print-texts';
@@ -235,7 +238,7 @@ export function PrintEditor({
             </p>
 
             <div className="mt-4.5 flex flex-col gap-4.5">
-              {TEMPLATE_FIELDS[template].map((field) => {
+              {editableFields(template, texts.languages).map((field) => {
                 const shared = {
                   field,
                   onActive: (focused: boolean) => setActive(focused ? field : null),
@@ -243,11 +246,26 @@ export function PrintEditor({
                   warnings: fitted ? fieldWarnings(field, fitted) : [],
                   onPutBack: () => putBack(field),
                 };
+                if (field === 'aiMark') {
+                  const empty = markWarning(texts.aiMark);
+                  return (
+                    <TextField
+                      key={field}
+                      {...shared}
+                      warnings={empty === null ? shared.warnings : [empty, ...shared.warnings]}
+                      value={texts.aiMark}
+                      placeholder={AI_VOICE_LABEL}
+                      hint={MARK_HINT}
+                      onChange={(value) => edit('aiMark', value)}
+                    />
+                  );
+                }
                 return field === 'languages' ? (
                   <LanguagesField
                     key={field}
                     {...shared}
                     value={texts.languages}
+                    mark={texts.aiMark.trim() || AI_VOICE_LABEL}
                     hint={languagesHint(texts.languages)}
                     onChange={(value) => edit('languages', value)}
                   />
@@ -292,7 +310,8 @@ export function PrintEditor({
             template={template}
             failed={failed}
             onRetry={retry}
-            active={active}
+            // The mark is part of the list on the page, not a text of its own.
+            active={active === 'aiMark' ? 'languages' : active}
             onPick={pick}
           />
           <div className="shrink-0 border-t border-border bg-background px-4 pt-3 pb-4 lg:hidden">

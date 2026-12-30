@@ -7,6 +7,7 @@ export function TextField({
   field,
   onActive,
   value,
+  placeholder,
   changed,
   hint = null,
   warnings,
@@ -16,6 +17,7 @@ export function TextField({
   field: PrintField;
   onActive: (active: boolean) => void;
   value: string;
+  placeholder?: string;
   changed: boolean;
   hint?: string | null;
   warnings: string[];
@@ -47,6 +49,7 @@ export function TextField({
         id={id}
         rows={value.split('\n').length}
         value={value}
+        placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
         aria-describedby={`${id}-notes`}
         className="max-h-80 min-h-touch scroll-my-12 resize-y py-2.5 supports-[field-sizing:content]:resize-none"

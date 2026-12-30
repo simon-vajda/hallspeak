@@ -1,5 +1,12 @@
+import { AI_VOICE_LABEL } from '@hallspeak/client-core/channel';
 import type { FittedPage } from './fit';
-import { mentionsAddress, type PrintField, type PrintTemplate, printedLanguages } from './texts';
+import {
+  mentionsAddress,
+  type PrintField,
+  type PrintLanguage,
+  type PrintTemplate,
+  printedLanguages,
+} from './texts';
 
 export const TEMPLATE_COPY: Record<PrintTemplate, { name: string; paper: string; note: string }> = {
   poster: { name: 'Poster', paper: 'A4 portrait', note: 'One A4 page, portrait.' },
@@ -19,10 +26,25 @@ export function addressHint(text: string, address: string): string {
     : 'The address is not in this text. Type {address} where it should appear.';
 }
 
-export function languagesHint(languages: string[]): string | null {
-  return printedLanguages(languages).length === 1
-    ? 'One language is not printed as a list, so name it in the headline.'
+export function languagesHint(languages: PrintLanguage[]): string | null {
+  const printed = printedLanguages(languages);
+  const aiVoice = printed.some((language) => language.aiVoice);
+  if (printed.length === 1) {
+    return aiVoice
+      ? 'One language is not printed as a list, so name it in the headline, and say in the line under it that it is an AI voice.'
+      : 'One language is not printed as a list, so name it in the headline.';
+  }
+  return aiVoice
+    ? 'An AI voice keeps its mark when you rename it, so guests can tell it from an interpreter.'
     : null;
+}
+
+export const MARK_HINT = 'Printed after every AI voice. Write it in your own language.';
+
+export function markWarning(mark: string): string | null {
+  return mark.trim()
+    ? null
+    : `Guests have to be able to tell. While this is empty, “${AI_VOICE_LABEL}” is printed.`;
 }
 
 /** What the page could not print as it was typed, for one field. */
@@ -41,6 +63,13 @@ export function fieldWarnings(field: PrintField, page: FittedPage): string[] {
       warnings.push(`Too many for this template. The list stops after ${page.languages.stopsAt}.`);
     } else if (page.languages?.shortened) {
       warnings.push('A name is too long for this template and ends in “…”.');
+    }
+    return warnings;
+  }
+
+  if (field === 'aiMark') {
+    if (page.languages?.markShortened) {
+      warnings.push('Too long for this template, so it ends in “…”.');
     }
     return warnings;
   }

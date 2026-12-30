@@ -1,12 +1,13 @@
 import { Plus, X } from 'lucide-react';
 import { useEffect, useId, useRef } from 'react';
 import { EditorField } from '@/components/print/editor-field';
-import type { PrintField } from '@/lib/print/texts';
+import type { PrintField, PrintLanguage } from '@/lib/print/texts';
 
 export function LanguagesField({
   field,
   onActive,
   value,
+  mark,
   changed,
   hint,
   warnings,
@@ -15,11 +16,13 @@ export function LanguagesField({
 }: {
   field: PrintField;
   onActive: (active: boolean) => void;
-  value: string[];
+  value: PrintLanguage[];
+  /** What is printed after an AI voice. */
+  mark: string;
   changed: boolean;
   hint: string | null;
   warnings: string[];
-  onChange: (value: string[]) => void;
+  onChange: (value: PrintLanguage[]) => void;
   onPutBack: () => void;
 }) {
   const id = useId();
@@ -58,7 +61,7 @@ export function LanguagesField({
       }
     >
       <div ref={list} className="flex flex-wrap gap-2">
-        {value.map((name, index) => (
+        {value.map(({ name, aiVoice }, index) => (
           <span
             // biome-ignore lint/suspicious/noArrayIndexKey: a name changes as it is typed
             key={index}
@@ -67,14 +70,26 @@ export function LanguagesField({
             <input
               type="text"
               aria-label={`Language ${index + 1}`}
-              aria-describedby={`${id}-notes`}
+              aria-describedby={aiVoice ? `${id}-mark-${index} ${id}-notes` : `${id}-notes`}
               value={name}
               size={Math.max(name.length, 4)}
               onChange={(event) =>
-                onChange(value.map((old, at) => (at === index ? event.target.value : old)))
+                onChange(
+                  value.map((old, at) =>
+                    at === index ? { ...old, name: event.target.value } : old,
+                  ),
+                )
               }
               className="h-full max-w-55 min-w-6 scroll-my-12 bg-transparent text-base font-semibold outline-none field-sizing-content md:text-sm"
             />
+            {aiVoice ? (
+              <span
+                id={`${id}-mark-${index}`}
+                className="ml-2 max-w-30 truncate text-meta text-muted-foreground"
+              >
+                {mark}
+              </span>
+            ) : null}
             <button
               type="button"
               aria-label={`Leave out ${name.trim() || 'this language'}`}
@@ -93,7 +108,7 @@ export function LanguagesField({
           data-add
           onClick={() => {
             focusNext.current = value.length;
-            onChange([...value, '']);
+            onChange([...value, { name: '', aiVoice: false }]);
           }}
           className="inline-flex h-touch cursor-pointer items-center gap-1.5 rounded-full border border-dashed border-border pr-4 pl-3.25 text-note font-semibold hover:overlay-strong focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
         >

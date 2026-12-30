@@ -15,6 +15,11 @@ function baselineShift(lineHeight: number, ascent = ASCENT) {
   return (lineHeight + ASCENT - DESCENT) / 2 - ascent;
 }
 
+/** Puts a smaller line on the baseline of a larger one set at `top`. */
+export function topOnBaseline(top: number, size: number, smaller: number, lineHeight: number) {
+  return top + ((lineHeight + ASCENT - DESCENT) / 2) * (size - smaller);
+}
+
 /**
  * One line of text, placed on its baseline inside a parent of the line's own size. It runs in a
  * box far wider than that parent: sized to its text, a rounding error is enough for the renderer
@@ -23,6 +28,7 @@ function baselineShift(lineHeight: number, ascent = ASCENT) {
 export function PrintedLine({
   children,
   top = 0,
+  left = 0,
   width,
   size,
   weight,
@@ -34,7 +40,8 @@ export function PrintedLine({
 }: {
   children: ReactNode;
   top?: number;
-  /** Of the parent. */
+  left?: number;
+  /** Of the parent, or of the part of it that starts at `left`. */
   width: number;
   size: number;
   weight: PrintFontWeight;
@@ -44,14 +51,14 @@ export function PrintedLine({
   align?: 'left' | 'center' | 'right';
   color?: string;
 }) {
-  const left = { left: 0, center: -width, right: -2 * width }[align];
+  const offset = { left: 0, center: -width, right: -2 * width }[align];
 
   return (
     <Text
       style={{
         position: 'absolute',
         top: px(top + baselineShift(lineHeight, ascent) * size),
-        left: px(left),
+        left: px(left + offset),
         width: px(width * 3),
         textAlign: align,
         color,
