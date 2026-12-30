@@ -180,6 +180,23 @@ describe('bounded playback intent', () => {
     ).toEqual(playingIntent);
   });
 
+  it('holds when a reconnected guest finds the channel offline before the interpreter is back', () => {
+    const reconnected = { live: false, linkConnected: true, wasPlaying: false } as const;
+    const holding = reconcileListenIntent(playingIntent, { ...reconnected, now });
+
+    expect(holding).toEqual({ intent: 'holding', holdDeadline: now + HOLD_MS });
+    expect(
+      reconcileListenIntent(holding, { ...reconnected, live: true, now: now + 1_000 }),
+    ).toEqual(playingIntent);
+    expect(reconcileListenIntent(holding, { ...reconnected, now: now + HOLD_MS })).toEqual(idle);
+  });
+
+  it('never holds for a guest who had not asked for audio', () => {
+    expect(
+      reconcileListenIntent(idle, { live: false, linkConnected: true, wasPlaying: false, now }),
+    ).toEqual(idle);
+  });
+
   it('drops the intent across a link outage only when the broadcast was ended', () => {
     expect(
       reconcileListenIntent(playingIntent, {
