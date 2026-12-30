@@ -229,6 +229,21 @@ describe('GET /events/{pin}/{slug}', () => {
     });
   });
 
+  it('tells it for a hidden AI voice too, and still only with its current code', async () => {
+    const hidden = createChannel(db, live.eventId, {
+      slug: 'czech',
+      name: 'Czech',
+      hidden: true,
+      kind: 'ai_voice',
+      aiVoice: { sourceChannelId: hiddenChannel.id, targetLanguage: 'cs', voice: null },
+    });
+    const path = `/events/${live.pin}/czech`;
+
+    expect((await api.request(`${path}?speaker_code=${hidden.speakerCode}`)).status).toBe(403);
+    expect((await api.request(path)).status).toBe(404);
+    expect((await api.request(`${path}?speaker_code=nope`)).status).toBe(404);
+  });
+
   it('gives a disabled AI voice away to nobody else', async () => {
     const answerTo = async (path: string) => {
       const res = await api.request(path);

@@ -54,8 +54,9 @@ Two consequences that are easy to get wrong:
 A disabled **AI voice channel** answers its *current* speaker code with `403 channel_disabled`, so
 that its control page can say that the channel is switched off and open again by itself. It gives
 nothing away: whoever holds the code already knows that the channel exists. It applies only while
-the event is enabled. A wrong or replaced code, no code, a hidden channel and any interpreted
-channel keep the identical 404, and the parity test covers each of them.
+the event is enabled, and it holds for a hidden AI voice too, because the control code opens a
+hidden channel's page as well. A wrong or replaced code, no code and any interpreted channel keep
+the identical 404, and the parity test covers each of them.
 
 Asking again every five seconds costs the control page nothing, because only a 404 is charged.
 

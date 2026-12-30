@@ -23,6 +23,12 @@ export function ChannelRouteError({ error }: ErrorComponentProps) {
   );
 }
 
+/** The link stopped being valid, so asking again would only be charged as a wrong guess. */
+function isFinal(error: unknown): boolean {
+  const code = apiProblemCode(error);
+  return code === 'invalid_speaker_code' || code === 'not_found';
+}
+
 /** Asks again until the channel is back, or its answer becomes another one. */
 function DisabledVoice({ error }: { error: unknown }) {
   const retry = useRouteQueryRetry();
@@ -31,7 +37,7 @@ function DisabledVoice({ error }: { error: unknown }) {
   const latest = useQuery({
     ...publicChannelQueryOptions(pin, slug, speakerCode),
     retry: false,
-    refetchInterval: REOPEN_POLL_MS,
+    refetchInterval: (query) => (isFinal(query.state.error) ? false : REOPEN_POLL_MS),
   });
   const reopened = latest.isSuccess;
 
@@ -41,8 +47,7 @@ function DisabledVoice({ error }: { error: unknown }) {
     }
   }, [reopened, retry]);
 
-  const code = apiProblemCode(latest.error);
-  if (code === 'invalid_speaker_code' || code === 'not_found') {
+  if (isFinal(latest.error)) {
     return <ChannelError error={latest.error} />;
   }
 
