@@ -91,9 +91,7 @@ describe('check first', () => {
   });
 
   it('lets nobody-broadcasting outrank any mute state', () => {
-    expect(selfCheck({ volume: 80, muted: null, live: false }).voiceLabel).toBe(
-      'Not broadcasting',
-    );
+    expect(selfCheck({ volume: 80, muted: null, live: false }).voiceLabel).toBe('Not broadcasting');
   });
 });
 
