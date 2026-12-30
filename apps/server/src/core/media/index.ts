@@ -20,11 +20,18 @@ import type { TransportDirection } from './peer';
 import { discoverReflexiveAddress } from './reflexive-address';
 import { RoomRegistry } from './registry';
 
-export type { ChannelBroadcastStatus } from './room';
+export type { ChannelBroadcastStatus, ChannelDemand } from './room';
 export { OFFLINE } from './room';
 
-import { type ChannelBroadcastStatus, markClosing, OFFLINE, type Room } from './room';
+import {
+  type ChannelBroadcastStatus,
+  type ChannelDemand,
+  markClosing,
+  OFFLINE,
+  type Room,
+} from './room';
 import { type ChannelTap, openTap, type TapHandlers } from './tap';
+import { openVoiceFeed } from './voice-producer';
 import { type WorkerFactory, WorkerPool } from './workers';
 
 const log = logger('media');
@@ -688,6 +695,8 @@ export async function closeProducer(
 export interface ConsumeInput {
   channelId: number;
   rtpCapabilities: types.RtpCapabilities;
+  /** A control page listening in on its own voice, which is no part of the audience. */
+  listenIn?: boolean;
 }
 
 export async function consume(
@@ -739,7 +748,7 @@ export async function consume(
     paused: true,
     // The consumer carries its own channel, so a resume or a close can name the affected
     // channel without a reverse lookup through the room's producers.
-    appData: { channelId: input.channelId, slug },
+    appData: { channelId: input.channelId, slug, listenIn: input.listenIn === true },
   });
   peer.addConsumer(consumer);
   // One hook covers stopping playback, a language switch, a disconnect, a peer eviction, a dead
@@ -748,6 +757,7 @@ export async function consume(
   // that already has one.
   consumer.observer.once('close', () => {
     scheduleRecount(ctx.eventId, input.channelId, slug);
+    publishDemand(ctx.eventId, input.channelId);
     settleSwap(input.channelId);
   });
 
@@ -770,6 +780,7 @@ export async function resumeConsumer(ctx: MediaContext, consumerId: string): Pro
   watchConsumer(consumer, ctx.eventId, slug);
   if (channelId !== undefined) {
     scheduleRecount(ctx.eventId, channelId, slug);
+    publishDemand(ctx.eventId, channelId);
   }
 }
 
@@ -783,6 +794,82 @@ function consumerChannel(consumer: types.Consumer): { channelId?: number; slug: 
 
 export async function closeConsumer(ctx: MediaContext, consumerId: string): Promise<void> {
   state?.registry.get(ctx.eventId)?.peer(ctx.socketId)?.closeConsumer(consumerId);
+}
+
+// --- server-made voices -------------------------------------------------------
+
+export interface VoiceProducer {
+  readonly closed: boolean;
+  /** One 20 ms Opus packet; dropped while the voice is muted or closed. */
+  send(payload: Uint8Array): void;
+  setPaused(paused: boolean): Promise<void>;
+  /** `ended` closes the broadcast and what guests reported about it; `dropped` keeps that. */
+  close(reason: 'ended' | 'dropped'): void;
+}
+
+/**
+ * Puts a channel on air whose sound this process makes. Guests, counts and the admin's
+ * liveness treat it like any other producer; nobody holds a claim for it.
+ */
+export async function openVoiceProducer(
+  channel: { eventId: number; channelId: number; slug: string },
+  options: { paused: boolean },
+): Promise<VoiceProducer> {
+  const { eventId, channelId, slug } = channel;
+  const room = await roomFor(eventId, false);
+  const { producer, send } = await openVoiceFeed(room, {
+    paused: options.paused,
+    appData: { channelId, slug, voice: true },
+  });
+  room.setProducer(channelId, producer);
+  // After the room's own hook, so that the room no longer counts this producer by then.
+  producer.observer.once('close', () => {
+    if (!isSilentClose(eventId, channelId, producer)) {
+      publishProducerClosed(eventId, channelId, slug, producer.appData);
+    }
+    state?.registry.releaseIfIdle(eventId);
+  });
+  notifications.publish({ type: 'producer-opened', eventId, channelId, slug });
+
+  return {
+    get closed() {
+      return producer.closed;
+    },
+    send,
+    async setPaused(paused) {
+      if (producer.closed || producer.paused === paused) {
+        return;
+      }
+      await (paused ? producer.pause() : producer.resume());
+      notifications.publish({
+        type: paused ? 'producer-paused' : 'producer-resumed',
+        eventId,
+        channelId,
+        slug,
+      });
+    },
+    close(reason) {
+      if (reason === 'ended') {
+        markClosing(producer, 'ended');
+      }
+      producer.close();
+    },
+  };
+}
+
+/** Who is receiving a channel right now, read afresh rather than after the count's window. */
+export function voiceDemand(channel: { eventId: number; channelId: number }): ChannelDemand {
+  return (
+    state?.registry.get(channel.eventId)?.demand(channel.channelId) ?? { guests: 0, listenIns: 0 }
+  );
+}
+
+/** A voice starts with its first listener, so this fact cannot wait for the count's window. */
+function publishDemand(eventId: number, channelId: number): void {
+  const producer = state?.registry.get(eventId)?.producer(channelId);
+  if ((producer?.appData as { voice?: unknown } | undefined)?.voice === true) {
+    notifications.publish({ type: 'voice-demand-changed', eventId, channelId });
+  }
 }
 
 // --- taps ---------------------------------------------------------------------

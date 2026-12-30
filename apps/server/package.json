@@ -13,13 +13,14 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@hallspeak/contract": "workspace:*",
     "@hono/node-server": "2.2.0",
     "@hono/zod-openapi": "1.7.2",
-    "@hallspeak/contract": "workspace:*",
     "@scalar/hono-api-reference": "0.12.34",
     "better-sqlite3": "13.2.0",
     "drizzle-orm": "0.45.4",
     "hono": "5.0.6",
+    "libopus-wasm": "0.5.2",
     "mediasoup": "3.40.0",
     "pino": "10.4.0",
     "pino-pretty": "13.2.0",

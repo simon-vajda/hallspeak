@@ -48,6 +48,8 @@ export type Notification =
       slug: string;
       count: number;
     }
+  /** Somebody started or stopped receiving an AI voice, on its page or listening in. */
+  | { type: 'voice-demand-changed'; eventId: number; channelId: number }
   | {
       type: 'reports-changed';
       eventId: number;

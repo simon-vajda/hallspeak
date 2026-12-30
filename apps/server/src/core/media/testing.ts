@@ -63,6 +63,11 @@ class FakeProducer extends EventEmitter {
     this.observer.emit('close');
   };
   getStats = async () => [];
+  send = (packet: Buffer) => {
+    const sent = sentPackets.get(this.id) ?? [];
+    sent.push(packet);
+    sentPackets.set(this.id, sent);
+  };
   pause = async () => {
     if (fakeMediaControls.failPause) {
       throw new Error('pause failed');
@@ -259,10 +264,16 @@ class FakeWorker extends EventEmitter {
 }
 
 const directConsumers = new Set<FakeConsumer>();
+const sentPackets = new Map<string, Buffer[]>();
 
 /** Which producers are being read inside this process right now. */
 export function tappedProducers(): string[] {
   return [...directConsumers].map((consumer) => consumer.producerId);
+}
+
+/** What the server itself has sent into a producer it feeds. */
+export function packetsSentTo(producerId: string): Buffer[] {
+  return sentPackets.get(producerId) ?? [];
 }
 
 /** What a speaker's browser sending one packet looks like to a tap. */
@@ -300,6 +311,7 @@ export async function startFakeMedia(options: FakeMediaOptions = {}): Promise<()
   fakeMediaControls.failResume = false;
   fakeMediaControls.failTap = false;
   directConsumers.clear();
+  sentPackets.clear();
   currentWorker = undefined;
   announcedListenInfos = [];
   announcedByPool = options.announcedIp ?? '203.0.113.1';
