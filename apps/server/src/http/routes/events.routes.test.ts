@@ -59,8 +59,8 @@ describe('GET /events/{pin}', () => {
       name: 'Sunday Service',
       description: 'Weekly',
       channels: [
-        { slug: 'english', name: 'English', online: false },
-        { slug: 'spanish', name: 'Spanish', online: false },
+        { slug: 'english', name: 'English', kind: 'interpreted', online: false },
+        { slug: 'spanish', name: 'Spanish', kind: 'interpreted', online: false },
       ],
     });
   });
@@ -166,7 +166,7 @@ describe('GET /events/{pin}/{slug}', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       event: { pin: live.pin, name: 'Sunday Service' },
-      channel: { slug: 'english', name: 'English', online: false },
+      channel: { slug: 'english', name: 'English', kind: 'interpreted', online: false },
       role: 'listener',
     });
   });

@@ -10,7 +10,7 @@ const event: PublicEvent = {
   pin: '834912',
   name: 'Sunday service',
   description: null,
-  channels: [{ slug: 'magyar', name: 'Magyar', online: false }],
+  channels: [{ slug: 'magyar', name: 'Magyar', kind: 'interpreted', online: false }],
 };
 
 describe('contract resolution', () => {

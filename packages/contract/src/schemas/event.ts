@@ -4,10 +4,13 @@ import { AI_TEXT_CONTEXT_MAX_LENGTH, PIN_PATTERN, SLUG_PATTERN } from './pattern
 export const Pin = z.string().regex(PIN_PATTERN).openapi({ example: '834912' });
 export const Slug = z.string().min(1).max(40).regex(SLUG_PATTERN).openapi({ example: 'english' });
 
+export const ChannelKind = z.enum(['interpreted', 'ai_voice']).openapi('ChannelKind');
+
 export const PublicChannel = z
   .object({
     slug: Slug,
     name: z.string(),
+    kind: ChannelKind,
     online: z.boolean(),
   })
   .openapi('PublicChannel');
@@ -30,16 +33,37 @@ export const PublicChannelView = z
   })
   .openapi('PublicChannelView');
 
+const LanguageCode = z
+  .string()
+  .max(35)
+  .regex(/^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$/)
+  .openapi({ example: 'en' });
+
 export const AiTextSetup = z
   .object({
     sourceChannelId: z.int().positive(),
-    targetLanguage: z
-      .string()
-      .max(35)
-      .regex(/^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$/)
-      .openapi({ example: 'en' }),
+    targetLanguage: LanguageCode,
   })
   .openapi('AiTextSetup');
+
+export const AiVoiceInput = z
+  .object({
+    sourceChannelId: z.int().positive(),
+    targetLanguage: LanguageCode,
+    // Null imitates the voice of whoever speaks on the source.
+    voice: z
+      .string()
+      .max(64)
+      .regex(/^[A-Za-z0-9-]+$/)
+      .nullable()
+      .openapi({ example: 'Kore' }),
+  })
+  .openapi('AiVoiceInput');
+
+// The source is null once its channel has been deleted.
+export const AiVoiceSetup = AiVoiceInput.extend({
+  sourceChannelId: z.int().positive().nullable(),
+}).openapi('AiVoiceSetup');
 
 // Admin surfaces key on `id`, never on `pin` or `speakerCode`: those are regenerable,
 // so a page keyed on one moves out from under the admin the moment they regenerate it.
@@ -65,7 +89,9 @@ export const AdminChannel = z
     speakerCode: z.string(),
     enabled: z.boolean(),
     hidden: z.boolean(),
+    kind: ChannelKind,
     aiText: AiTextSetup.nullable(),
+    aiVoice: AiVoiceSetup.nullable(),
     createdAt: z.int(),
     updatedAt: z.int(),
   })
@@ -113,18 +139,21 @@ export const CreateChannelBody = z
     name: z.string().min(1).max(120),
     enabled: z.boolean().optional(),
     hidden: z.boolean().optional(),
+    kind: ChannelKind.optional(),
     aiText: AiTextSetup.nullish(),
+    aiVoice: AiVoiceInput.optional(),
   })
   .openapi('CreateChannelBody');
 
-// No `slug`: it is immutable after creation. Strict, so sending one is a 400 rather
-// than a silent no-op.
+// No `slug` and no `kind`: both are immutable after creation. Strict, so sending one is a
+// 400 rather than a silent no-op.
 export const UpdateChannelBody = z
   .object({
     name: z.string().min(1).max(120).optional(),
     enabled: z.boolean().optional(),
     hidden: z.boolean().optional(),
     aiText: AiTextSetup.nullish(),
+    aiVoice: AiVoiceInput.optional(),
   })
   .strict()
   .openapi('UpdateChannelBody');

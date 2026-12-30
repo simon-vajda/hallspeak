@@ -1307,22 +1307,38 @@ export interface components {
             speakerCode: string;
             enabled: boolean;
             hidden: boolean;
+            kind: components["schemas"]["ChannelKind"];
             aiText: components["schemas"]["AiTextSetup"];
+            aiVoice: components["schemas"]["AiVoiceSetup"];
             createdAt: number;
             updatedAt: number;
         };
+        /** @enum {string} */
+        ChannelKind: "interpreted" | "ai_voice";
         AiTextSetup: {
             sourceChannelId: number;
             /** @example en */
             targetLanguage: string;
         } | null;
+        AiVoiceSetup: components["schemas"]["AiVoiceInput"] & ({
+            sourceChannelId?: number | null;
+        } | null);
+        AiVoiceInput: {
+            sourceChannelId: number;
+            /** @example en */
+            targetLanguage: string;
+            /** @example Kore */
+            voice: string | null;
+        };
         CreateChannelBody: {
             /** @example english */
             slug: string;
             name: string;
             enabled?: boolean;
             hidden?: boolean;
+            kind?: components["schemas"]["ChannelKind"];
             aiText?: components["schemas"]["AiTextSetup"];
+            aiVoice?: components["schemas"]["AiVoiceInput"];
         };
         AdminEventDetail: components["schemas"]["AdminEvent"] & {
             channels: components["schemas"]["AdminChannel"][];
@@ -1371,6 +1387,7 @@ export interface components {
             enabled?: boolean;
             hidden?: boolean;
             aiText?: components["schemas"]["AiTextSetup"];
+            aiVoice?: components["schemas"]["AiVoiceInput"];
         };
         UpdateEventBody: {
             name?: string;
@@ -1396,6 +1413,7 @@ export interface components {
             /** @example english */
             slug: string;
             name: string;
+            kind: components["schemas"]["ChannelKind"];
             online: boolean;
         };
         PublicEvent: {

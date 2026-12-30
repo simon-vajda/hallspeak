@@ -97,6 +97,57 @@ describe('PATCH /admin/channels/{id} hidden and AI text', () => {
   });
 });
 
+describe('AI voice channels', () => {
+  const post = (path: string, body: unknown) =>
+    request(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  it('creates one, answers with its setup and never lets the kind change', async () => {
+    const source = seedChannel('original');
+    const aiVoice = { sourceChannelId: source.id, targetLanguage: 'de', voice: 'Kore' };
+
+    const created = await post(`/admin/events/${source.eventId}/channels`, {
+      slug: 'german',
+      name: 'German',
+      kind: 'ai_voice',
+      aiVoice,
+    });
+    const body = (await created.json()) as { id: number };
+
+    expect(created.status).toBe(201);
+    expect(body).toMatchObject({ kind: 'ai_voice', aiVoice, aiText: null });
+    expect((await patch(`/admin/channels/${body.id}`, { kind: 'interpreted' })).status).toBe(400);
+  });
+
+  it('edits the voice and answers with a missing source after its deletion', async () => {
+    const source = seedChannel('original');
+    const german = createChannel(db, source.eventId, {
+      slug: 'german',
+      name: 'German',
+      kind: 'ai_voice',
+      aiVoice: { sourceChannelId: source.id, targetLanguage: 'de', voice: 'Kore' },
+    });
+
+    const edited = await patch(`/admin/channels/${german.id}`, {
+      aiVoice: { sourceChannelId: source.id, targetLanguage: 'pl', voice: null },
+    });
+    expect(await edited.json()).toMatchObject({
+      aiVoice: { sourceChannelId: source.id, targetLanguage: 'pl', voice: null },
+    });
+
+    await request(`/admin/channels/${source.id}`, { method: 'DELETE' });
+    const event = (await (await request(`/admin/events/${source.eventId}`)).json()) as {
+      channels: object[];
+    };
+    expect(event.channels).toMatchObject([
+      { kind: 'ai_voice', aiVoice: { sourceChannelId: null, targetLanguage: 'pl', voice: null } },
+    ]);
+  });
+});
+
 describe('POST /admin/channels/{id}/regenerate-speaker-code', () => {
   it('replaces the code, invalidating the old one immediately', async () => {
     const channel = seedChannel('french');

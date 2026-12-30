@@ -8,7 +8,7 @@ type PublicChannelView = components['schemas']['PublicChannelView'];
 
 const listenerView: PublicChannelView = {
   event: { pin: '123456', name: 'Conference' },
-  channel: { slug: 'english', name: 'English', online: true },
+  channel: { slug: 'english', name: 'English', kind: 'interpreted', online: true },
   role: 'listener',
 };
 

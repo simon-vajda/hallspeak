@@ -236,7 +236,7 @@ describe('event context', () => {
 
     expect(Object.keys(publicEvent).sort()).toEqual(['channels', 'description', 'name', 'pin']);
     for (const publicChannel of [...publicEvent.channels, view.channel]) {
-      expect(Object.keys(publicChannel).sort()).toEqual(['name', 'online', 'slug']);
+      expect(Object.keys(publicChannel).sort()).toEqual(['kind', 'name', 'online', 'slug']);
     }
   });
 });

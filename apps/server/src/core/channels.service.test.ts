@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import type { ChannelRow } from '../db/schema';
 import { createTestDb } from '../db/testing';
 import {
+  aiVoiceSetup,
+  type ChannelInput,
   createChannel,
   deleteChannel,
   findEnabledChannelBySpeakerCode,
@@ -250,6 +253,162 @@ describe('hidden and AI text', () => {
 
       expect(deleteEvent(db, event.id)).toBe(true);
       expect(listChannels(db, event.id)).toEqual([]);
+    } finally {
+      cleanup();
+    }
+  });
+});
+
+describe('AI voice channels', () => {
+  function seed() {
+    const { db, cleanup } = createTestDb();
+    const event = createEvent(db, { name: 'Sunday', enabled: true });
+    const add = (slug: string, eventId = event.id) =>
+      createChannel(db, eventId, { slug, name: slug, enabled: true });
+    const voice = (slug: string, sourceChannelId: number, input: Partial<ChannelInput> = {}) =>
+      createChannel(db, event.id, {
+        slug,
+        name: slug,
+        enabled: true,
+        kind: 'ai_voice',
+        aiVoice: { sourceChannelId, targetLanguage: 'de', voice: 'Kore' },
+        ...input,
+      });
+    return { db, cleanup, event, add, voice };
+  }
+
+  it('creates an interpreted channel unless told otherwise', () => {
+    const { cleanup, add } = seed();
+    try {
+      const channel = add('english');
+
+      expect(channel.kind).toBe('interpreted');
+      expect(aiVoiceSetup(channel)).toBeNull();
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('stores the setup, unmuted, with a control code', () => {
+    const { cleanup, add, voice } = seed();
+    try {
+      const source = add('original');
+      const german = voice('german', source.id);
+
+      expect(german).toMatchObject({ kind: 'ai_voice', voiceMuted: false });
+      expect(german.speakerCode).toMatch(/^[A-Za-z0-9_-]{32}$/);
+      expect(aiVoiceSetup(german)).toEqual({
+        sourceChannelId: source.id,
+        targetLanguage: 'de',
+        voice: 'Kore',
+      });
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("keeps the speaker's own voice as an empty voice name", () => {
+    const { cleanup, add, voice } = seed();
+    try {
+      const source = add('original');
+      const german = voice('german', source.id, {
+        aiVoice: { sourceChannelId: source.id, targetLanguage: 'de', voice: null },
+      });
+
+      expect(aiVoiceSetup(german)?.voice).toBeNull();
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('needs a setup for an AI voice and refuses one for an interpreted channel', () => {
+    const { db, cleanup, event, add, voice } = seed();
+    try {
+      const source = add('original');
+      const aiVoice = { sourceChannelId: source.id, targetLanguage: 'de', voice: 'Kore' };
+
+      expect(() => voice('german', source.id, { aiVoice: undefined })).toThrow('source');
+      expect(() =>
+        createChannel(db, event.id, { slug: 'french', name: 'French', aiVoice }),
+      ).toThrow('interpreted');
+      expect(() => updateChannel(db, source.id, { aiVoice })).toThrow('interpreted');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('accepts only an interpreted channel of the same event as the source', () => {
+    const { db, cleanup, add, voice } = seed();
+    try {
+      const source = add('original');
+      const german = voice('german', source.id);
+      const elsewhere = add('original', createEvent(db, { name: 'Other' }).id);
+
+      expect(() => voice('polish', german.id)).toThrow('source');
+      for (const sourceChannelId of [german.id, elsewhere.id, 999_999]) {
+        expect(() =>
+          updateChannel(db, german.id, {
+            aiVoice: { sourceChannelId, targetLanguage: 'de', voice: 'Kore' },
+          }),
+        ).toThrow('source');
+      }
+      expect(aiVoiceSetup(getChannelById(db, german.id) as ChannelRow)?.sourceChannelId).toBe(
+        source.id,
+      );
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('keeps AI text and AI voices apart', () => {
+    const { db, cleanup, add, voice } = seed();
+    try {
+      const source = add('original');
+      const english = add('english');
+      const german = voice('german', source.id);
+
+      expect(() =>
+        updateChannel(db, english.id, {
+          aiText: { sourceChannelId: german.id, targetLanguage: 'en' },
+        }),
+      ).toThrow('source');
+      expect(() =>
+        updateChannel(db, german.id, {
+          aiText: { sourceChannelId: source.id, targetLanguage: 'de' },
+        }),
+      ).toThrow('AI voice');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('can be hidden without losing its setup', () => {
+    const { db, cleanup, event, add, voice } = seed();
+    try {
+      const source = add('original');
+      const german = voice('german', source.id, { hidden: true });
+
+      expect(german.hidden).toBe(true);
+      expect(aiVoiceSetup(german)?.sourceChannelId).toBe(source.id);
+      expect(listGuestChannels(db, event.id).map((c) => c.id)).toEqual([source.id]);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('keeps the channel, its language and its voice when the source is deleted', () => {
+    const { db, cleanup, add, voice } = seed();
+    try {
+      const source = add('original');
+      const german = voice('german', source.id);
+
+      expect(deleteChannel(db, source.id)).toBe(true);
+
+      expect(aiVoiceSetup(getChannelById(db, german.id) as ChannelRow)).toEqual({
+        sourceChannelId: null,
+        targetLanguage: 'de',
+        voice: 'Kore',
+      });
     } finally {
       cleanup();
     }
