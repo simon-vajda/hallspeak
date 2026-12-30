@@ -48,4 +48,33 @@ describe('loadPublicChannelRoute', () => {
 
     expect(prefetch).not.toHaveBeenCalled();
   });
+
+  it('learns what an outdated link led to, and still refuses it', async () => {
+    const queryClient = new QueryClient();
+    const refusal = { code: 'invalid_speaker_code', message: 'That code is not valid.' };
+    vi.spyOn(queryClient, 'ensureQueryData').mockRejectedValue(refusal);
+    const prefetch = vi.spyOn(queryClient, 'prefetchQuery').mockResolvedValue();
+
+    await expect(
+      loadPublicChannelRoute(queryClient, { pin: '123456', slug: 'english', speakerCode: 'old' }),
+    ).rejects.toBe(refusal);
+
+    expect(prefetch).toHaveBeenCalledOnce();
+    expect(prefetch.mock.calls[0]?.[0].queryKey).toEqual(
+      publicChannelQueryOptions('123456', 'english').queryKey,
+    );
+  });
+
+  it('asks nothing more about a link that finds nothing', async () => {
+    const queryClient = new QueryClient();
+    const refusal = { code: 'not_found', message: 'Not found.' };
+    vi.spyOn(queryClient, 'ensureQueryData').mockRejectedValue(refusal);
+    const prefetch = vi.spyOn(queryClient, 'prefetchQuery').mockResolvedValue();
+
+    await expect(
+      loadPublicChannelRoute(queryClient, { pin: '123456', slug: 'english', speakerCode: 'old' }),
+    ).rejects.toBe(refusal);
+
+    expect(prefetch).not.toHaveBeenCalled();
+  });
 });

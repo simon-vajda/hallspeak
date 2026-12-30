@@ -13,12 +13,12 @@ import {
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { AiSettingsLink } from '@/components/admin/ai-settings-link';
-import { ChannelChip } from '@/components/admin/channel-chips';
 import { ChannelEnabledSwitch } from '@/components/admin/channel-enabled-switch';
 import { ChannelFormDialog } from '@/components/admin/channel-form-dialog';
 import { DeleteChannelDialog } from '@/components/admin/delete-channel-dialog';
 import { INLINE_ACTION } from '@/components/admin/inline-action';
 import { RegenerateSpeakerCodeDialog } from '@/components/admin/regenerate-speaker-code-dialog';
+import { AiVoiceChip } from '@/components/ai-voice-chip';
 import { CopyButton } from '@/components/copy-button';
 import { LiveBadge } from '@/components/live-badge';
 import { Badge } from '@/components/ui/badge';
@@ -67,11 +67,7 @@ export function AdminChannelRow({
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
           <h3 className="min-w-0 truncate text-subtitle">{channel.name}</h3>
-          {voice && (
-            <ChannelChip enabled className="shrink-0">
-              AI voice
-            </ChannelChip>
-          )}
+          {voice && <AiVoiceChip />}
           <BroadcastBadge kind={channel.kind} broadcast={broadcast} />
         </div>
         {translation && <RowNote icon={<Languages />}>{translation}</RowNote>}

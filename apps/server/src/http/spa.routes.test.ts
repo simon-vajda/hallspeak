@@ -70,6 +70,17 @@ beforeAll(async () => {
     { slug: 'original', name: 'Original', enabled: true, hidden: true },
     () => 'original-secret',
   );
+  const voice = {
+    kind: 'ai_voice',
+    aiVoice: { sourceChannelId: 1, targetLanguage: 'de', voice: 'Kore' },
+  } as const;
+  createChannel(
+    db,
+    event.id,
+    { slug: 'german', name: 'German', enabled: true, ...voice },
+    () => 'german-secret',
+  );
+  createChannel(db, event.id, { slug: 'polish', name: 'Polish', ...voice }, () => 'polish-secret');
   createEvent(db, { name: 'No Description', enabled: true }, () => '123457');
   createEvent(db, { name: 'Disabled Event' }, () => '123458');
 
@@ -276,6 +287,36 @@ describe('public-link metadata', () => {
 
     expect(response.status).toBe(200);
     expect(await response.text()).toContain('Sunday Service - Original | Hallspeak');
+  });
+
+  it('describes a control link as one, and not as an invitation to speak', async () => {
+    const current = await app.request('/events/123456/german?speaker_code=german-secret');
+    const body = await current.text();
+    expect(current.status).toBe(200);
+    expect(body).toContain(
+      '<meta name="description" content="Control the AI voice on the German channel for Sunday Service." />',
+    );
+    expect(body).not.toContain('german-secret');
+
+    const stale = await app.request('/events/123456/german?speaker_code=wrong');
+    expect(stale.status).toBe(403);
+    expect(await stale.text()).toContain('<title>Control link expired | Hallspeak</title>');
+  });
+
+  it('says that an AI voice is switched off to its current code alone', async () => {
+    const current = await app.request('/events/123456/polish?speaker_code=polish-secret');
+    expect(current.status).toBe(403);
+    expect(await current.text()).toContain('<title>Polish is switched off | Hallspeak</title>');
+
+    for (const suffix of ['', '?speaker_code=wrong']) {
+      const response = await app.request(
+        `/events/123456/polish${suffix}`,
+        undefined,
+        from('10.0.2.1'),
+      );
+      expect(response.status).toBe(404);
+      expect(await response.text()).toContain('<title>Link not found | Hallspeak</title>');
+    }
   });
 
   it('escapes event and channel content in text and attributes', async () => {
