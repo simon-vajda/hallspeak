@@ -61,9 +61,11 @@ export const AiVoiceInput = z
   .openapi('AiVoiceInput');
 
 // The source is null once its channel has been deleted.
-export const AiVoiceSetup = AiVoiceInput.extend({
-  sourceChannelId: z.int().positive().nullable(),
-}).openapi('AiVoiceSetup');
+// Not `AiVoiceInput.extend`: OpenAPI can only add to a named schema, so the generated type would
+// keep a source that is never null.
+export const AiVoiceSetup = z
+  .object({ ...AiVoiceInput.shape, sourceChannelId: z.int().positive().nullable() })
+  .openapi('AiVoiceSetup');
 
 // Admin surfaces key on `id`, never on `pin` or `speakerCode`: those are regenerable,
 // so a page keyed on one moves out from under the admin the moment they regenerate it.

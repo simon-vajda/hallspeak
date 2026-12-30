@@ -1,14 +1,15 @@
 import type { components } from '@hallspeak/contract/openapi';
-import { Captions, PowerOff } from 'lucide-react';
+import { Captions, PowerOff, Volume2 } from 'lucide-react';
 import { useState } from 'react';
 import { $api } from '@/api/client';
 import { Callout } from '@/components/admin/callout';
 import { EnabledSwitch } from '@/components/admin/enabled-switch';
 import { LiveWarning } from '@/components/admin/live-warning';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { channelLiveWarning, disableConfirmation } from '@/lib/admin-live-warning';
+import { channelLiveWarning, disableConfirmation, disablingEffect } from '@/lib/admin-live-warning';
 import { eventScope, useOptimisticEventUpdate } from '@/lib/admin-queries';
 import { sourceWarning } from '@/lib/ai-text-setup';
+import { voiceSourceWarning } from '@/lib/ai-voice-setup';
 import type { ChannelBroadcast } from '@/lib/format';
 
 type AdminChannel = components['schemas']['AdminChannel'];
@@ -17,18 +18,22 @@ export function ChannelEnabledSwitch({
   channel,
   broadcast,
   dependents,
+  voices,
 }: {
   channel: AdminChannel;
   broadcast: ChannelBroadcast;
   /** Names of the channels that take their AI text from this one. */
   dependents: string[];
+  /** The AI voices made from this one, and what each is doing. */
+  voices: { name: string; broadcast: ChannelBroadcast }[];
 }) {
   const cache = useOptimisticEventUpdate(channel.eventId);
   const [failed, setFailed] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const warning = channelLiveWarning({ enabled: channel.enabled, broadcast });
+  const warning = channelLiveWarning({ ...channel, broadcast });
   const notice = disableConfirmation({ warning, liveKnown: broadcast.state !== 'withheld' });
   const sourceNote = sourceWarning(dependents, 'disable');
+  const voicesNote = voiceSourceWarning(voices, 'disable');
   const { mutate } = $api.useMutation('patch', '/admin/channels/{id}', {
     scope: { id: eventScope(channel.eventId) },
     onMutate: ({ body }) => {
@@ -60,7 +65,7 @@ export function ChannelEnabledSwitch({
         onCheckedChange={(enabled) => {
           // Only switching off asks, and only when something may go with it: enabling never
           // takes anything down, and an idle channel nobody depends on stays one press.
-          if (!enabled && (notice || sourceNote)) {
+          if (!enabled && (notice || sourceNote || voicesNote)) {
             setConfirming(true);
             return;
           }
@@ -81,16 +86,17 @@ export function ChannelEnabledSwitch({
         }}
       >
         {notice && <LiveWarning tone={notice.tone}>{notice.message}</LiveWarning>}
+        {voicesNote && (
+          <Callout tone="destructive" icon={<Volume2 aria-hidden />}>
+            {voicesNote}
+          </Callout>
+        )}
         {sourceNote && (
           <Callout tone="warn" icon={<Captions aria-hidden />}>
             {sourceNote}
           </Callout>
         )}
-        <p>
-          {channel.hidden
-            ? 'No one can broadcast on it while it is disabled. The audio of the other channels is not affected.'
-            : 'Everyone listening is disconnected and no one can rejoin until it is enabled again.'}
-        </p>
+        <p>{disablingEffect({ ...channel, isVoiceSource: voices.length > 0 })}</p>
       </ConfirmDialog>
     </>
   );

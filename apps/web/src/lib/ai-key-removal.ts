@@ -1,5 +1,5 @@
 import type { components } from '@hallspeak/contract/openapi';
-import type { DisableNotice } from '@/lib/admin-live-warning';
+import { type DisableNotice, LISTENING_UNKNOWN } from '@/lib/admin-live-warning';
 import { plural } from '@/lib/format';
 
 /** Who loses their audio with the Gemini key. Null when nobody listens to an AI voice. */
@@ -10,7 +10,7 @@ export function voiceAudienceNotice(
   if (events === undefined || !live.known) {
     return {
       tone: 'unknown',
-      message: 'Whether anyone is listening right now could not be checked.',
+      message: LISTENING_UNKNOWN,
     };
   }
   const guests = events

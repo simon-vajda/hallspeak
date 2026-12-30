@@ -113,7 +113,7 @@ export function EventForm({
 
         <Field className="gap-1.5">
           <FieldLabel htmlFor={contextId} className={MICRO_LABEL}>
-            AI text context
+            AI context
           </FieldLabel>
           <Textarea
             id={contextId}
@@ -124,8 +124,9 @@ export function EventForm({
             {...register('aiTextContext')}
           />
           <FieldDescription id={contextNoteId} className="text-meta leading-normal">
-            Sent to the AI text provider with the audio, to help with names and terms. A translation
-            already running keeps the text it started with.
+            Helps with names and terms. It is sent with the audio: to Soniox for AI text, and to
+            Gemini for AI voice, whichever this event uses. A translation already running keeps the
+            text it started with.
           </FieldDescription>
           <FieldError errors={[errors.aiTextContext]} />
         </Field>

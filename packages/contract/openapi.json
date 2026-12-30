@@ -153,32 +153,16 @@
         ]
       },
       "AiVoiceSetup": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/AiVoiceInput"
-          },
-          {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "sourceChannelId": {
-                "type": [
-                  "integer",
-                  "null"
-                ],
-                "exclusiveMinimum": 0
-              }
-            }
-          }
-        ]
-      },
-      "AiVoiceInput": {
-        "type": "object",
+        "type": [
+          "object",
+          "null"
+        ],
         "properties": {
           "sourceChannelId": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "exclusiveMinimum": 0
           },
           "targetLanguage": {
@@ -237,6 +221,35 @@
         "required": [
           "slug",
           "name"
+        ]
+      },
+      "AiVoiceInput": {
+        "type": "object",
+        "properties": {
+          "sourceChannelId": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "targetLanguage": {
+            "type": "string",
+            "maxLength": 35,
+            "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$",
+            "example": "en"
+          },
+          "voice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9-]+$",
+            "example": "Kore"
+          }
+        },
+        "required": [
+          "sourceChannelId",
+          "targetLanguage",
+          "voice"
         ]
       },
       "AdminEventDetail": {

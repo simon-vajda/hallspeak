@@ -12,6 +12,8 @@ type AdminEventDetail = components['schemas']['AdminEventDetail'];
 export function ChannelsPanel({ event }: { event: AdminEventDetail }) {
   const live = useAdminLive();
   const [adding, setAdding] = useState(false);
+  const broadcastOf = (channelId: number) =>
+    channelBroadcast(live.channels.get(channelId), live.known);
 
   return (
     <section className="overflow-hidden rounded-lg bg-secondary">
@@ -25,8 +27,8 @@ export function ChannelsPanel({ event }: { event: AdminEventDetail }) {
 
       {event.channels.length === 0 ? (
         <p className="border-t border-border px-panel py-9 text-center text-sm text-muted-foreground">
-          No channels yet. A channel is one language a guest can pick, and it carries the speaker
-          link an interpreter broadcasts from.
+          No channels yet. A channel is one language a guest can pick. An interpreter broadcasts it
+          from a speaker link, or an AI voice speaks it.
         </p>
       ) : (
         <ul>
@@ -35,13 +37,18 @@ export function ChannelsPanel({ event }: { event: AdminEventDetail }) {
               key={channel.id}
               event={event}
               channel={channel}
-              broadcast={channelBroadcast(live.channels.get(channel.id), live.known)}
+              broadcastOf={broadcastOf}
             />
           ))}
         </ul>
       )}
 
-      <ChannelFormDialog event={event} open={adding} onOpenChange={setAdding} />
+      <ChannelFormDialog
+        event={event}
+        broadcastOf={broadcastOf}
+        open={adding}
+        onOpenChange={setAdding}
+      />
     </section>
   );
 }

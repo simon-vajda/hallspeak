@@ -1569,16 +1569,13 @@ export interface components {
             /** @example en */
             targetLanguage: string;
         } | null;
-        AiVoiceSetup: components["schemas"]["AiVoiceInput"] & ({
-            sourceChannelId?: number | null;
-        } | null);
-        AiVoiceInput: {
-            sourceChannelId: number;
+        AiVoiceSetup: {
+            sourceChannelId: number | null;
             /** @example en */
             targetLanguage: string;
             /** @example Kore */
             voice: string | null;
-        };
+        } | null;
         CreateChannelBody: {
             /** @example english */
             slug: string;
@@ -1588,6 +1585,13 @@ export interface components {
             kind?: components["schemas"]["ChannelKind"];
             aiText?: components["schemas"]["AiTextSetup"];
             aiVoice?: components["schemas"]["AiVoiceInput"];
+        };
+        AiVoiceInput: {
+            sourceChannelId: number;
+            /** @example en */
+            targetLanguage: string;
+            /** @example Kore */
+            voice: string | null;
         };
         AdminEventDetail: components["schemas"]["AdminEvent"] & {
             channels: components["schemas"]["AdminChannel"][];
