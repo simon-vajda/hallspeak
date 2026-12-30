@@ -170,6 +170,17 @@ describe('POST /admin/events/{id}/channels', () => {
     expect(body.eventId).toBe(event.id);
   });
 
+  it('tells the rest of the server that the event has another channel', async () => {
+    const { notifications } = await import('../../../core/notifications');
+    const event = (await (await post('/admin/events', { name: 'Told' })).json()) as { id: number };
+    const facts: unknown[] = [];
+    const unsubscribe = notifications.subscribe((fact) => facts.push(fact));
+    await post(`/admin/events/${event.id}/channels`, { slug: 'english', name: 'English' });
+    unsubscribe();
+
+    expect(facts).toEqual([{ type: 'channels-changed', eventId: event.id }]);
+  });
+
   it('rejects a duplicate slug on the same event with 409', async () => {
     const event = (await (await post('/admin/events', { name: 'Dup' })).json()) as { id: number };
     await post(`/admin/events/${event.id}/channels`, { slug: 'english', name: 'English' });

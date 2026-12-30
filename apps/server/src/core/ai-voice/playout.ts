@@ -17,12 +17,17 @@ const PAUSE_SEARCH_SAMPLES = VOICE_RATE;
 /** Below this level, on the 16-bit scale, there is no speech. */
 const SILENCE_LEVEL = 120;
 
-export function isSilent(sound: Int16Array): boolean {
+/** Root mean square, on the 16-bit scale. */
+export function levelOf(sound: Int16Array): number {
   let sum = 0;
   for (const sample of sound) {
     sum += sample * sample;
   }
-  return sum <= SILENCE_LEVEL ** 2 * sound.length;
+  return Math.sqrt(sum / Math.max(1, sound.length));
+}
+
+export function isSilent(sound: Int16Array): boolean {
+  return levelOf(sound) <= SILENCE_LEVEL;
 }
 
 export interface PlayoutOptions {

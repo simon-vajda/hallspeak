@@ -51,6 +51,17 @@ export type Notification =
   /** Somebody started or stopped receiving an AI voice, on its page or listening in. */
   | { type: 'voice-demand-changed'; eventId: number; channelId: number }
   | {
+      /**
+       * What control pages or guests are told about an AI voice has changed. The subscriber
+       * asks for the status, because the two see different parts of it.
+       */
+      type: 'voice-changed';
+      eventId: number;
+      channelId: number;
+    }
+  /** Words of a running AI voice; a new `stream` number starts a new line. */
+  | { type: 'voice-words'; eventId: number; channelId: number; update: AiTextUpdate }
+  | {
       type: 'reports-changed';
       eventId: number;
       channelId: number;

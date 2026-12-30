@@ -3,6 +3,7 @@ import { serve } from '@hono/node-server';
 import { app } from './app';
 import { startAiSettings } from './core/ai-settings';
 import { startAiText, stopAiText } from './core/ai-text';
+import { startAiVoices, stopAiVoices } from './core/ai-voice';
 import { credentialsPath, isConfigured, startAuth, sweepExpired } from './core/auth';
 import { getChannelById } from './core/channels.service';
 import { startMedia, stopMedia } from './core/media';
@@ -74,6 +75,7 @@ await startMedia({
 });
 
 startAiText(db);
+startAiVoices(db);
 
 const server = serve({ fetch: app.fetch, hostname: env.HOST, port: env.PORT }, (info) => {
   log.info(
@@ -115,8 +117,9 @@ function shutdown(signal: NodeJS.Signals): void {
   }, SHUTDOWN_TIMEOUT_MS);
   force.unref();
 
-  // Before the media its streams read from: a stream left open is charged for.
+  // Before the media their streams read from: a stream left open is charged for.
   stopAiText();
+  stopAiVoices();
 
   // Rooms and workers first: the worker subprocesses outlive this process if nothing
   // closes them, and there is no later point on this path that could.

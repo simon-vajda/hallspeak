@@ -101,6 +101,10 @@ export function listChannels(db: Db, eventId: number): ChannelRow[] {
     .all();
 }
 
+export function listAiVoiceChannels(db: Db): ChannelRow[] {
+  return db.select().from(channels).where(eq(channels.kind, 'ai_voice')).all();
+}
+
 // --- writes -----------------------------------------------------------------
 
 /**
@@ -230,6 +234,14 @@ export function updateChannel(db: Db, id: number, patch: ChannelPatch): ChannelR
     .where(eq(channels.id, id))
     .returning()
     .get();
+}
+
+/** The operator's mute, which outlasts a broadcast and a restart. */
+export function setVoiceMuted(db: Db, id: number, muted: boolean): void {
+  db.update(channels)
+    .set({ voiceMuted: muted, updatedAt: Date.now() })
+    .where(and(eq(channels.id, id), eq(channels.kind, 'ai_voice')))
+    .run();
 }
 
 export function deleteChannel(db: Db, id: number): boolean {
