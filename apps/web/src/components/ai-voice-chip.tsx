@@ -1,3 +1,4 @@
+import { AI_VOICE_LABEL } from '@hallspeak/client-core/channel';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
@@ -9,7 +10,7 @@ export function AiVoiceChip({ className }: { className?: string }) {
       variant="secondary"
       className={cn('bg-foreground/10 text-foreground dark:bg-foreground/15', className)}
     >
-      AI voice
+      {AI_VOICE_LABEL}
     </Badge>
   );
 }

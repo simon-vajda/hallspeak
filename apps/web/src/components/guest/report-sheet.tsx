@@ -1,4 +1,11 @@
-import { reportLabel, reportRows, type SentMap, selfCheck } from '@hallspeak/client-core/channel';
+import {
+  reportCopy,
+  reportLabel,
+  reportRows,
+  type SentMap,
+  selfCheck,
+  type VoiceFacts,
+} from '@hallspeak/client-core/channel';
 import type { ReportCategory } from '@hallspeak/contract/socket';
 import { Check, MessageCircleWarning } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -14,13 +21,15 @@ type Stage = { kind: 'list' } | { kind: 'sent'; category: ReportCategory };
 type ReportStage = Stage | { kind: 'resolved' };
 
 export function ReportSheet({
+  kind,
+  voice,
   muted,
   live,
   sent,
   reportOpen,
   onSend,
   onResolve,
-}: {
+}: VoiceFacts & {
   /** Socket-authoritative; null while it is still unknown. */
   muted: boolean | null;
   live: boolean;
@@ -107,7 +116,8 @@ export function ReportSheet({
   }, [onResolve]);
 
   const rows = reportRows({ sent, pending, failed, live, now });
-  const check = selfCheck({ muted, live });
+  const check = selfCheck({ muted, live, kind, voice });
+  const copy = reportCopy(kind);
   const firstEnabled = rows.find((row) => !row.disabled)?.key;
 
   return (
@@ -148,7 +158,7 @@ export function ReportSheet({
           <p className="mt-2 max-w-72.5 text-note text-muted-foreground">
             {stage.kind === 'sent'
               ? 'Reports are anonymous and counted together with other listeners’. They clear after five minutes, and nothing comes back to you.'
-              : 'The interpreter sees your confirmation without learning who sent it.'}
+              : copy.resolved}
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2.5">
             <Button
@@ -169,7 +179,7 @@ export function ReportSheet({
           <div className="rounded-lg bg-check-surface px-4 pt-3.5 pb-3.75">
             <span className={cn(MICRO_LABEL, 'block')}>Check first</span>
             <div className="mt-2.75 flex items-baseline justify-between gap-3">
-              <span className="text-sm leading-normal">The interpreter</span>
+              <span className="text-sm leading-normal">{check.voiceOf}</span>
               <span
                 className={cn(
                   'font-semibold text-sm',
@@ -227,9 +237,7 @@ export function ReportSheet({
             ))}
           </div>
           <p className="mt-3.5 text-note text-muted-foreground">
-            {live
-              ? 'Nothing identifies you, and the interpreter sees a count rather than a message.'
-              : 'Nobody is broadcasting on this channel right now, so there is nobody to tell.'}
+            {live ? copy.anonymous : copy.offAir}
           </p>
         </div>
       )}

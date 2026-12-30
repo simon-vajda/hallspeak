@@ -1,6 +1,7 @@
 import type { components } from '@hallspeak/contract/openapi';
 import { Link } from '@tanstack/react-router';
 import { ChevronRight, Play } from 'lucide-react';
+import { AiVoiceChip } from '@/components/ai-voice-chip';
 import { LiveDot } from '@/components/live-dot';
 import { cn } from '@/lib/utils';
 
@@ -37,9 +38,18 @@ export function ChannelRow({
       )}
     >
       <LiveDot tone={online ? 'live' : 'offline'} />
-      <div className="flex-1">
-        <div className={cn(CHANNEL_ROW_NAME, !online && 'text-muted-foreground')}>
-          {channel.name}
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2.25 gap-y-1">
+          <span
+            className={cn(
+              'min-w-0 wrap-break-word',
+              CHANNEL_ROW_NAME,
+              !online && 'text-muted-foreground',
+            )}
+          >
+            {channel.name}
+          </span>
+          {channel.kind === 'ai_voice' ? <AiVoiceChip /> : null}
         </div>
         <div className="mt-px text-note text-muted-foreground lg:mt-0.5">
           {online ? 'On air' : 'Offline'}

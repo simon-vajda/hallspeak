@@ -1,10 +1,12 @@
 import {
+  AI_VOICE_NOTE,
   badgeHasLiveDot,
   badgeLabel,
   hasRequestedAudio,
   type ListenIntentState,
   listenActionState,
   listenerMediaPlayAction,
+  playbackTitle,
   playTargetLabel,
   reconcileListenIntent,
   reportsFor,
@@ -14,9 +16,11 @@ import {
 import { isLinkUp, useLinkState } from '@hallspeak/client-core/media';
 import type { SocketStatus } from '@hallspeak/client-core/socket';
 import type { components } from '@hallspeak/contract/openapi';
+import type { GuestVoiceState } from '@hallspeak/contract/socket';
 import { Link } from '@tanstack/react-router';
 import { ChevronLeft, Loader2, Pause, Play } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AiVoiceChip } from '@/components/ai-voice-chip';
 import { AppHeader } from '@/components/app-header';
 import { ConnectionLine } from '@/components/connection-line';
 import { AppNotice } from '@/components/guest/app-notice';
@@ -47,6 +51,7 @@ export function ListenerRoom({
   channel,
   live,
   muted,
+  voice,
   producerId,
   incomingProducerId,
   closeReason,
@@ -60,6 +65,8 @@ export function ListenerRoom({
   live: boolean;
   /** Socket-authoritative; null while an online REST seed is reconciled. */
   muted: boolean | null;
+  /** What an AI voice is doing while it is silent; always null on an interpreted channel. */
+  voice: GuestVoiceState;
   /** Producer this listener should be receiving; null until a status names one. */
   producerId: string | null;
   /** Set only while a replacement interpreter is transmitting beside the current one. */
@@ -112,6 +119,9 @@ export function ListenerRoom({
     now,
   });
   const badgeInput = {
+    kind: channel.kind,
+    voice,
+    requested: resolvedPlayback.intent !== 'idle',
     live,
     muted,
     holding: resolvedPlayback.intent === 'holding',
@@ -119,6 +129,9 @@ export function ListenerRoom({
   };
   const actionState = listenActionState({
     ...resolvedPlayback,
+    kind: channel.kind,
+    voice,
+    muted,
     live,
     isPlaying,
     linkConnected,
@@ -156,8 +169,8 @@ export function ListenerRoom({
 
   useListenerMediaSession({
     audio,
-    available: actionState === 'ready' || actionState === 'playing',
-    channelName: channel.name,
+    available: actionState === 'ready' || actionState === 'playing' || actionState === 'waiting',
+    channelName: playbackTitle(channel),
     eventName,
     onPlay: startListening,
     onPause: pauseListening,
@@ -252,7 +265,15 @@ export function ListenerRoom({
       <main className="mx-auto flex w-full max-w-shell grow shrink-0 flex-col items-center justify-center gap-y-6 px-8 pt-6 pb-3.5 text-center lg:gap-y-8 lg:px-10 lg:pt-10">
         <LiveBadge live={badgeHasLiveDot(badgeInput)} label={badgeLabel(badgeInput)} />
 
-        <h1 className={cn(TITLE)}>{channel.name}</h1>
+        <div className="flex max-w-full flex-col items-center gap-2.5">
+          <h1 className={cn(TITLE)}>{channel.name}</h1>
+          {channel.kind === 'ai_voice' ? (
+            <div className="flex flex-col items-center gap-1.75">
+              <AiVoiceChip />
+              <p className="text-note text-muted-foreground">{AI_VOICE_NOTE}</p>
+            </div>
+          ) : null}
+        </div>
 
         {/* A listener can start only while a Producer is available. The padding is the
             ripple's room: it peaks at 1.35 of a 180px target, so anything less lets the
@@ -262,7 +283,7 @@ export function ListenerRoom({
             icon={<PlayIcon state={actionState} />}
             label={playTargetLabel(actionState)}
             iconOnly
-            rings={showListenRings(actionState === 'playing', muted)}
+            rings={showListenRings(actionState === 'playing', muted, voice)}
             muted={actionState === 'playing' && muted === true}
             className={cn(actionState === 'holding' && 'disabled:opacity-100')}
             disabled={actionState === 'unavailable' || actionState === 'holding'}
@@ -271,7 +292,7 @@ export function ListenerRoom({
                 startListening();
                 return;
               }
-              if (actionState === 'playing') {
+              if (actionState === 'playing' || actionState === 'waiting') {
                 pauseListening();
               }
             }}
@@ -316,6 +337,8 @@ export function ListenerRoom({
         <div className="flex min-h-13 w-full max-w-105 items-center">
           {hasRequestedAudio(resolvedPlayback) ? (
             <ReportSheet
+              kind={channel.kind}
+              voice={voice}
               muted={muted}
               live={live}
               sent={channelReports.sent}
@@ -336,7 +359,7 @@ function PlayIcon({ state }: { state: ReturnType<typeof listenActionState> }) {
   if (state === 'playing') {
     return <Pause className="fill-current" />;
   }
-  if (state === 'holding') {
+  if (state === 'holding' || state === 'waiting') {
     return <Loader2 className="animate-spin motion-reduce:animate-none" />;
   }
   return <Play className="fill-current" />;

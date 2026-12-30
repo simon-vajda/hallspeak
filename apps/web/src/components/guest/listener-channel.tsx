@@ -70,6 +70,7 @@ export function ListenerChannel({ view }: { view: PublicChannelView }) {
       channel={view.channel}
       live={currentStatus.online}
       muted={currentStatus.muted}
+      voice={currentStatus.voice ?? null}
       producerId={currentStatus.producerId}
       incomingProducerId={currentStatus.incomingProducerId}
       closeReason={currentStatus.reason}

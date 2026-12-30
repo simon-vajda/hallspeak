@@ -49,8 +49,7 @@ export function EventSkeleton() {
       </div>
 
       <p className="invisible mt-auto pt-10 text-note lg:max-w-95" aria-hidden>
-        Channels turn on when their interpreter connects. Leave this page open — it updates on its
-        own.
+        Channels turn on when their broadcast starts. Leave this page open — it updates on its own.
       </p>
     </GuestShell>
   );

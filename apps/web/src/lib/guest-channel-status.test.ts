@@ -34,6 +34,16 @@ describe('visitStatus', () => {
     expect(visitStatus({ held: muted, httpOnline: true, joined: true })).toBe(muted);
   });
 
+  it('withholds what an AI voice was doing until the join is answered', () => {
+    const interrupted: ChannelStatusEntry = { ...muted, muted: false, voice: 'interrupted' };
+    expect(visitStatus({ held: interrupted, httpOnline: true, joined: false }).voice).toBe(
+      undefined,
+    );
+    expect(visitStatus({ held: interrupted, httpOnline: true, joined: true }).voice).toBe(
+      'interrupted',
+    );
+  });
+
   it('keeps an offline channel offline and unmuted before the join is answered', () => {
     expect(visitStatus({ held: offline, httpOnline: true, joined: false })).toEqual({
       online: false,
