@@ -21,7 +21,9 @@ const event = (eventId: number, channels: { channelId: number; online: boolean }
   channels: channels.map((channel) => ({
     ...channel,
     slug: `c${channel.channelId}`,
+    muted: false,
     listeners: channel.online ? 3 : 0,
+    voiceProblem: null,
   })),
 });
 
@@ -50,7 +52,9 @@ describe('indexLive', () => {
       channelId: 10,
       slug: 'c10',
       online: true,
+      muted: false,
       listeners: 3,
+      voiceProblem: null,
     });
     expect(index.channels.get(99)).toBeUndefined();
   });

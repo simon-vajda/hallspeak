@@ -10,7 +10,7 @@ import { SwitchRow } from '@/components/admin/switch-row';
 import { MICRO_LABEL } from '@/components/micro-label';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
-import { PROVIDER_NAMES } from '@/lib/ai-settings';
+import { AI_FEATURES } from '@/lib/ai-settings';
 import { type AiTextAvailability, languageOptions } from '@/lib/ai-text-setup';
 import type { ChannelFormValues } from '@/lib/channel-form';
 
@@ -121,7 +121,8 @@ export function AiTextFields({
             {failed ? (
               <>
                 <FieldError>
-                  Could not load the languages from {PROVIDER_NAMES[provider]}. Nothing was changed.
+                  Could not load the languages from {AI_FEATURES.aiText.provider}. Nothing was
+                  changed.
                 </FieldError>
                 <Button
                   variant="outline"

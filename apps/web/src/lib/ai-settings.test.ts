@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keyPanel, keySaveError, keyStatusCopy } from './ai-settings';
+import { AI_FEATURES, featureChip, keyPanel, keySaveError, keyStatusCopy } from './ai-settings';
 
 const SAVED_AT = new Date(2026, 11, 26, 9, 5).getTime();
 const answered = (result: 'accepted' | 'rejected' | 'unchecked') => ({ pending: false, result });
@@ -40,19 +40,55 @@ describe('keyStatusCopy', () => {
   const times = { savedAt: SAVED_AT, checkedAt: SAVED_AT, now: SAVED_AT + 5_000 };
 
   it('says when the key was saved and checked', () => {
-    expect(keyStatusCopy('accepted', 'Soniox', times)).toEqual({
+    expect(keyStatusCopy('accepted', 'aiText', times)).toEqual({
       title: 'Soniox accepts this key',
       note: 'Saved 26 Dec 2026, checked just now',
     });
-    expect(keyStatusCopy('accepted', 'Soniox', { ...times, now: SAVED_AT + 60_000 }).note).toBe(
-      'Saved 26 Dec 2026, checked at 09:05',
-    );
+    expect(keyStatusCopy('accepted', 'aiVoice', { ...times, now: SAVED_AT + 60_000 })).toEqual({
+      title: 'Gemini accepts this key',
+      note: 'Saved 26 Dec 2026, checked at 09:05',
+    });
   });
 
-  it('names the provider in every other state', () => {
-    expect(keyStatusCopy('checking', 'Soniox', times).note).toContain('Soniox has not answered');
-    expect(keyStatusCopy('rejected', 'Soniox', times).title).toBe('Soniox rejected this key');
-    expect(keyStatusCopy('unchecked', 'Soniox', times).note).toContain('saved and unchanged');
+  it.each([
+    ['aiText', 'Soniox', 'AI text will not run until it is replaced.'],
+    ['aiVoice', 'Gemini', 'AI voices stay interrupted until it is replaced.'],
+  ] as const)('names the provider of %s in every other state', (feature, provider, rejected) => {
+    expect(keyStatusCopy('checking', feature, times).note).toContain(
+      `${provider} has not answered`,
+    );
+    expect(keyStatusCopy('rejected', feature, times)).toEqual({
+      title: `${provider} rejected this key`,
+      note: rejected,
+    });
+    expect(keyStatusCopy('unchecked', feature, times).note).toBe(
+      `${provider} did not answer. The key is saved and unchanged.`,
+    );
+  });
+});
+
+describe('featureChip', () => {
+  it('follows the key and its check, and claims nothing it does not know', () => {
+    expect(featureChip(null, pending)).toEqual({ ready: false, label: 'Not set up' });
+    expect(featureChip(SAVED_AT, answered('accepted'))).toEqual({
+      ready: true,
+      label: 'Ready to use',
+    });
+    expect(featureChip(SAVED_AT, answered('rejected'))).toEqual({
+      ready: false,
+      label: 'Not running',
+    });
+    expect(featureChip(SAVED_AT, pending)).toBeNull();
+    expect(featureChip(SAVED_AT, answered('unchecked'))).toBeNull();
+    expect(featureChip(SAVED_AT, { pending: false, result: undefined })).toBeNull();
+  });
+});
+
+describe('AI_FEATURES', () => {
+  it('states no price and warns about the free tier of Gemini alone', () => {
+    expect(JSON.stringify(AI_FEATURES)).not.toMatch(/[$€]|USD/);
+    expect(AI_FEATURES.aiVoice.keyNote).toContain('billing enabled');
+    expect(AI_FEATURES.aiText.keyNote).toBeNull();
   });
 });
 

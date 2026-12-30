@@ -1,9 +1,9 @@
 import { shouldThrowSettledQueryError } from '@hallspeak/client-core/query-retry';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { AiTextSettings } from '@/components/admin/ai-text-settings';
+import { AiFeatureSettings } from '@/components/admin/ai-feature-settings';
 import { Button } from '@/components/ui/button';
-import { aiSettingsQueryOptions, PROVIDER_NAMES } from '@/lib/ai-settings';
+import { aiSettingsQueryOptions } from '@/lib/ai-settings';
 import { useRouteQueryRetry } from '@/lib/use-route-query-retry';
 
 export const Route = createFileRoute('/admin/_shell/ai-settings')({
@@ -23,19 +23,13 @@ function AiSettingsPage() {
     <div>
       <h1 className="text-screen">AI settings</h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        These apply to every event on this server.
+        Both features are optional and work without each other: save either key, both, or none. They
+        apply to every event on this server.
       </p>
 
-      <div className="mt-6.5 grid items-start gap-5.5 lg:grid-cols-[1fr_330px]">
-        <AiTextSettings settings={data.aiText} />
-
-        <section className="rounded-lg border border-border px-5 py-4.5">
-          <h2 className="text-section">What {PROVIDER_NAMES[data.aiText.provider]} charges for</h2>
-          <p className="mt-0.5 text-note text-muted-foreground">
-            Time, not words: pauses in the speech count too. Translation runs only while a source
-            channel is on air and unmuted, and an interpreter is on air with the AI text panel on.
-          </p>
-        </section>
+      <div className="mt-6.5 flex flex-col gap-5.5">
+        <AiFeatureSettings feature="aiText" settings={data} />
+        <AiFeatureSettings feature="aiVoice" settings={data} />
       </div>
     </div>
   );
