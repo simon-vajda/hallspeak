@@ -20,7 +20,7 @@ import type { TransportDirection } from './peer';
 import { discoverReflexiveAddress } from './reflexive-address';
 import { RoomRegistry } from './registry';
 
-export type { ChannelBroadcastStatus, ChannelDemand } from './room';
+export type { ChannelBroadcastStatus } from './room';
 export { OFFLINE } from './room';
 
 import {

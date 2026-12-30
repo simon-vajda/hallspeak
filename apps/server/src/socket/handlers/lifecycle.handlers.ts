@@ -365,10 +365,10 @@ export function sendInitialListenerHistory(
 
 /**
  * What a studio is owed the moment the channel's claim becomes its own, and a control page
- * whenever its voice goes on air. Also called at
- * connection time for a control page, and for a studio that already holds the claim: the rebind is published from
- * inside the handshake, before Socket.IO has put the socket in a room of its own name, so
- * that notification reaches nobody.
+ * whenever its voice goes on air. Also called at connection time for a control page, and for a
+ * studio that already holds the claim: the rebind is published from inside the handshake,
+ * before Socket.IO has put the socket in a room of its own name, so that notification reaches
+ * nobody.
  *
  * One try each. Sharing a block would let a failed count suppress the tally, and a studio
  * that never hears one withholds its panel for the life of the connection.

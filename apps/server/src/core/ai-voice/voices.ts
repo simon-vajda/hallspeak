@@ -12,7 +12,8 @@ import {
 import { getEventById } from '../events.service';
 import { channelStatus } from '../media';
 import { type Notification, notifications } from '../notifications';
-import { setVoiceStart } from './on-air';
+import { SLOW_RETRY_MS } from '../provider-retry';
+import { setVoiceStart, voiceStartedAt } from './on-air';
 import type { AiVoiceProvider, VoiceProviderId, VoiceSession } from './provider';
 import {
   controlState,
@@ -21,7 +22,7 @@ import {
   type SourceState,
   type VoiceFacts,
 } from './state';
-import { SLOW_RETRY_MS, Voice, type VoiceChannel, type VoiceHost } from './voice';
+import { Voice, type VoiceChannel, type VoiceHost } from './voice';
 
 const log = logger('ai-voice');
 
@@ -53,7 +54,6 @@ export class AiVoices {
   private readonly voices = new Map<number, Voice>();
   /** Off air because the source dropped, and when: a quick return continues the broadcast. */
   private readonly dropped = new Map<number, { startedAt: number; at: number }>();
-  private readonly startedAt = new Map<number, number>();
   /** How each source last went off air. */
   private readonly sourceEnds = new Map<number, 'ended' | 'dropped'>();
   /** What was last told about each channel, so that nothing is told twice. */
@@ -198,7 +198,6 @@ export class AiVoices {
     const before = this.dropped.get(channelId);
     this.dropped.delete(channelId);
     const startedAt = before && now - before.at <= SAME_BROADCAST_MS ? before.startedAt : now;
-    this.startedAt.set(channelId, startedAt);
     setVoiceStart(channelId, startedAt);
     return voice;
   }
@@ -210,8 +209,7 @@ export class AiVoices {
     }
     voice.close(reason);
     this.voices.delete(channelId);
-    const startedAt = this.startedAt.get(channelId);
-    this.startedAt.delete(channelId);
+    const startedAt = voiceStartedAt(channelId);
     setVoiceStart(channelId, null);
     if (reason === 'dropped' && startedAt !== undefined) {
       this.dropped.set(channelId, { startedAt, at: Date.now() });

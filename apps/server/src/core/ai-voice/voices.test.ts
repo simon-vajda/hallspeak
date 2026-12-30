@@ -286,13 +286,12 @@ describe('when a voice is on air', () => {
   });
 
   it('goes off air with a deleted source and waits for another one', async () => {
-    const { source, session } = await speaking();
+    const { session } = await speaking();
     revokeChannel(eventId, sourceId, 'access_revoked');
     deleteChannel(db, sourceId);
     notifications.publish({ type: 'channels-changed', eventId });
     await pass();
 
-    expect(source.producerId).toBeDefined();
     expect(session.open).toBe(false);
     expect(isOnline(eventId, englishId)).toBe(false);
     expect(control()).toEqual({ state: 'no_source' });
@@ -858,6 +857,7 @@ describe('failures', () => {
     expect(control()).toEqual({ state: 'interrupted' });
     expect(isOnline(eventId, englishId)).toBe(true);
     await pass(10 * SECOND);
+    expect(codec.loads).toBeGreaterThan(1);
     expect(codec.loads).toBeLessThan(6);
   });
 

@@ -14,14 +14,14 @@ export function ChannelFormDialog({
   event,
   channel,
   broadcast,
-  broadcastOf,
+  voices,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   event: AdminEventDetail;
   channel?: AdminChannel;
   broadcast?: ChannelBroadcast;
-  broadcastOf: (channelId: number) => ChannelBroadcast;
+  voices?: { name: string; broadcast: ChannelBroadcast }[];
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -30,7 +30,7 @@ export function ChannelFormDialog({
           event={event}
           channel={channel}
           broadcast={broadcast}
-          broadcastOf={broadcastOf}
+          voices={voices}
           onSaved={() => onOpenChange(false)}
         />
       </DialogContent>

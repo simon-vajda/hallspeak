@@ -121,7 +121,7 @@ export function ListenerRoom({
   const badgeInput = {
     kind: channel.kind,
     voice,
-    requested: resolvedPlayback.intent !== 'idle',
+    requested: hasRequestedAudio(resolvedPlayback),
     live,
     muted,
     holding: resolvedPlayback.intent === 'holding',
@@ -230,7 +230,7 @@ export function ListenerRoom({
     media,
     slug: channel.slug,
     // A hold keeps the request, so a returned producer is consumed without another press.
-    wanted: resolvedPlayback.intent !== 'idle',
+    wanted: hasRequestedAudio(resolvedPlayback),
     online: live && linkConnected,
     producerId,
     incomingProducerId,

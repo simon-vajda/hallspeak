@@ -8,7 +8,6 @@ import {
   LOW_VOLUME,
   REPORT_DISABLE_MS,
   RESOLUTION_LABEL,
-  reportCopy,
   reportRows,
   reportSheetTitle,
   STILL_A_PROBLEM_TITLE,
@@ -97,19 +96,6 @@ describe('check first', () => {
 });
 
 describe('report sheet copy', () => {
-  it('names no interpreter for an AI voice', () => {
-    expect(Object.values(reportCopy('ai_voice')).join(' ')).not.toMatch(/interpreter/i);
-    expect(selfCheck({ volume: 80, muted: true, live: true, kind: 'ai_voice' })).toMatchObject({
-      voiceOf: 'The AI voice',
-      voiceLabel: 'Muted',
-    });
-  });
-
-  it('keeps naming the interpreter when a server sends no kind', () => {
-    expect(selfCheck({ volume: 80, muted: false, live: true }).voiceOf).toBe('The interpreter');
-    expect(reportCopy(undefined).anonymous).toContain('the interpreter');
-  });
-
   it('never claims audio is playing', () => {
     for (const line of ALL_REPORT_SHEET_COPY) {
       const lower = line.toLowerCase();

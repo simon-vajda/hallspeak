@@ -7,6 +7,7 @@ import {
   type VoiceProducer,
   voiceDemand,
 } from '../media';
+import { retryDelay, SLOW_RETRY_MS } from '../provider-retry';
 import { openSourceDecoder, openVoiceEncoder, type VoiceEncoder } from './opus';
 import { isSilent, levelOf, Playout } from './playout';
 import type { VoiceFailure, VoiceSession, VoiceSessionOptions, VoiceWords } from './provider';
@@ -22,9 +23,6 @@ export const MUTED_SESSION_MS = 10 * 60_000;
 export const FINISH_MS = 10_000;
 /** Connected and without a word for this long, the voice is not starting but waiting. */
 export const QUIET_START_MS = 5_000;
-export const RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000];
-/** For a failure that repeating the request does not cure by itself. */
-export const SLOW_RETRY_MS = 60_000;
 
 /**
  * How far the voice usually runs behind the speaker, and how long it then has to be silent
@@ -582,9 +580,9 @@ export class Voice {
     if (failure !== 'temporary') {
       return SLOW_RETRY_MS;
     }
-    const delay = RETRY_DELAYS_MS[Math.min(this.failures, RETRY_DELAYS_MS.length - 1)];
+    const delay = retryDelay(this.failures);
     this.failures += 1;
-    return delay ?? SLOW_RETRY_MS;
+    return delay;
   }
 
   private dropNext(): void {

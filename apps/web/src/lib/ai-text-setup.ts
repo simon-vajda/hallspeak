@@ -99,6 +99,10 @@ export function hidingWarning(broadcast: ChannelBroadcast): string | null {
     return null;
   }
   const { listeners } = broadcast;
-  const guests = listeners === 1 ? 'guest' : plural(listeners, 'guest');
-  return `Saving stops the audio for the ${guests} listening now. The interpreter stays on air.`;
+  return `Saving stops the audio for the ${listeningNow(listeners)}. The interpreter stays on air.`;
+}
+
+/** `guest listening now` or `4 guests listening now`, for the middle of a sentence. */
+export function listeningNow(guests: number): string {
+  return `${guests === 1 ? 'guest' : plural(guests, 'guest')} listening now`;
 }

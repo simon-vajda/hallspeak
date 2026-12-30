@@ -299,8 +299,11 @@ describe('a control page', () => {
   it('hears about a renamed source and another language', async () => {
     const page = control('one');
     updateChannel(db, source.id, { name: 'Magyar' });
+    updateChannel(db, german.id, {
+      aiVoice: { sourceChannelId: source.id, targetLanguage: 'pl', voice: 'Kore' },
+    });
     notifications.publish({ type: 'channels-changed', eventId });
-    expect(stateOf(page)?.source?.name).toBe('Magyar');
+    expect(stateOf(page)).toMatchObject({ source: { name: 'Magyar' }, targetLanguage: 'pl' });
   });
 
   it('may neither speak nor hand over, nor open a room for an event that is off air', async () => {

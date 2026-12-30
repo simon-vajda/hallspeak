@@ -32,7 +32,6 @@ import {
   voiceSavingWarning,
   voiceSetupChanged,
   voiceSourceWarning,
-  voicesFrom,
 } from '@/lib/ai-voice-setup';
 import {
   type ChannelFormValues,
@@ -75,15 +74,15 @@ export function ChannelForm({
   event,
   channel,
   broadcast,
-  broadcastOf,
+  voices = [],
   onSaved,
 }: {
   event: AdminEventDetail;
   channel?: AdminChannel;
   /** What the channel is doing now; a new one does nothing yet. */
   broadcast?: ChannelBroadcast;
-  /** What each channel of the event is doing. */
-  broadcastOf: (channelId: number) => ChannelBroadcast;
+  /** The AI voices made from this one, and what each is doing. */
+  voices?: { name: string; broadcast: ChannelBroadcast }[];
   onSaved: () => void;
 }) {
   const creating = !channel;
@@ -129,15 +128,7 @@ export function ChannelForm({
       ? sourceWarning(dependentNames(event.channels, channel.id), 'disable')
       : null;
   const silencing =
-    channel?.enabled && !enabled.field.value
-      ? voiceSourceWarning(
-          voicesFrom(event.channels, channel.id).map(({ id, name }) => ({
-            name,
-            broadcast: broadcastOf(id),
-          })),
-          'disable',
-        )
-      : null;
+    channel?.enabled && !enabled.field.value ? voiceSourceWarning(voices, 'disable') : null;
   const hiding =
     broadcast && channel?.enabled && !channel.hidden && hidden.field.value
       ? voice

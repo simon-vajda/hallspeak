@@ -43,12 +43,7 @@ export function ChannelsPanel({ event }: { event: AdminEventDetail }) {
         </ul>
       )}
 
-      <ChannelFormDialog
-        event={event}
-        broadcastOf={broadcastOf}
-        open={adding}
-        onOpenChange={setAdding}
-      />
+      <ChannelFormDialog event={event} open={adding} onOpenChange={setAdding} />
     </section>
   );
 }

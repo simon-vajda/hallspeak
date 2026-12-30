@@ -1,4 +1,5 @@
 import { AI_VOICE_LABEL, playbackTitle } from '@hallspeak/client-core/channel';
+import type { components } from '@hallspeak/contract/openapi';
 
 export const PRINT_TEMPLATES = ['poster', 'sign', 'cards'] as const;
 
@@ -43,7 +44,7 @@ export type PrintableEvent = {
     name: string;
     enabled: boolean;
     hidden: boolean;
-    kind: 'interpreted' | 'ai_voice';
+    kind: components['schemas']['ChannelKind'];
   }[];
 };
 
@@ -106,7 +107,7 @@ function guestChannels(event: PrintableEvent) {
   return event.channels.filter((channel) => channel.enabled && !channel.hidden);
 }
 
-function isAiVoice(channel: { kind: string }) {
+function isAiVoice(channel: Pick<PrintableEvent['channels'][number], 'kind'>) {
   return channel.kind === 'ai_voice';
 }
 

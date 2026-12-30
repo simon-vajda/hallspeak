@@ -171,7 +171,7 @@ export function AdminChannelRow({
         event={event}
         channel={channel}
         broadcast={broadcast}
-        broadcastOf={broadcastOf}
+        voices={voices}
         open={editing}
         onOpenChange={setEditing}
       />

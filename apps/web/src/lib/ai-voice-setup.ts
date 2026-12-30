@@ -1,8 +1,8 @@
 import type { components } from '@hallspeak/contract/openapi';
 import type { SelectOption } from '@/components/admin/option-select';
 import { LISTENING_UNKNOWN } from '@/lib/admin-live-warning';
-import { languageName } from '@/lib/ai-text-setup';
-import { type ChannelBroadcast, formatNames, plural } from '@/lib/format';
+import { languageName, listeningNow } from '@/lib/ai-text-setup';
+import { type ChannelBroadcast, formatNames } from '@/lib/format';
 
 type AdminChannel = components['schemas']['AdminChannel'];
 type AiVoiceInput = components['schemas']['AiVoiceInput'];
@@ -152,11 +152,7 @@ export function voiceSourceWarning(
   const them = one ? 'It goes' : 'They go';
   return guests === 0
     ? `${made} ${them} off air with it.`
-    : `${made} ${them} off air with it, for the ${listening(guests)}.`;
-}
-
-function listening(guests: number): string {
-  return `${guests === 1 ? 'guest' : plural(guests, 'guest')} listening now`;
+    : `${made} ${them} off air with it, for the ${listeningNow(guests)}.`;
 }
 
 /** Said before saving, about guests who are listening now. Null when nobody hears a difference. */
@@ -174,8 +170,8 @@ export function voiceSavingWarning(
   }
   const { listeners } = broadcast;
   return change === 'hide'
-    ? `Saving stops the audio for the ${listening(listeners)}. The control page stays open.`
-    : `Saving restarts the voice. The ${listening(listeners)} ${listeners === 1 ? 'hears' : 'hear'} a short interruption, and nobody has to press Listen again.`;
+    ? `Saving stops the audio for the ${listeningNow(listeners)}. The control page stays open.`
+    : `Saving restarts the voice. The ${listeningNow(listeners)} ${listeners === 1 ? 'hears' : 'hear'} a short interruption, and nobody has to press Listen again.`;
 }
 
 export function voiceSetupChanged(saved: AiVoiceSetup | null, next: AiVoiceInput | null): boolean {

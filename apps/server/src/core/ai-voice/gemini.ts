@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { guardListener } from '../../lib/guard-listener';
 import { logger } from '../../lib/log';
 import { GEMINI_MODEL, GEMINI_ORIGIN } from './gemini-models';
 import { isSilent } from './playout';
@@ -269,27 +270,13 @@ class GeminiSession implements VoiceSession {
     this.options.onFailure(failure);
   }
 
-  /**
-   * Node ends the process when an exception escapes a WebSocket listener or a timer, and
-   * with it every broadcast on the server. The error itself is not logged: a JSON syntax
-   * error quotes the text it failed on, which is somebody's speech.
-   */
   private guard<Args extends unknown[]>(listener: (...args: Args) => void) {
-    return (...args: Args): void => {
-      try {
-        listener(...args);
-      } catch (cause) {
-        log.error({ cause: cause instanceof Error ? cause.name : typeof cause }, 'a session broke');
-        try {
-          this.fail('temporary');
-        } catch (again) {
-          log.error(
-            { cause: again instanceof Error ? again.name : typeof again },
-            'a session could not report that it broke',
-          );
-        }
-      }
-    };
+    return guardListener(
+      log,
+      { broke: 'a session broke', unreported: 'a session could not report that it broke' },
+      () => this.fail('temporary'),
+      listener,
+    );
   }
 }
 
