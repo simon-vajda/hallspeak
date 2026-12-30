@@ -325,3 +325,111 @@ describe('listener status note', () => {
     }
   });
 });
+
+describe('an AI voice', () => {
+  const now = 1_000_000;
+  const onAir = {
+    kind: 'ai_voice',
+    live: true,
+    muted: false,
+    holding: false,
+    linkConnected: true,
+    isPlaying: false,
+  } as const;
+  const listening = { ...onAir, isPlaying: true, requested: true } as const;
+  const playing = { intent: 'playing', holdDeadline: null } as const;
+  const idle = { intent: 'idle', holdDeadline: null } as const;
+
+  it('says that it starts, and only to a guest who asked for audio', () => {
+    expect(badgeLabel({ ...listening, voice: 'starting' })).toBe('On air · starting');
+    expect(badgeHasLiveDot({ ...listening, voice: 'starting' })).toBe(true);
+    expect(statusNote({ ...listening, voice: 'starting' })).toBe(
+      'The AI voice is starting. The first words can take a few seconds.',
+    );
+    expect(badgeLabel({ ...onAir, voice: 'starting' })).toBe('On air');
+    expect(statusNote({ ...onAir, voice: 'starting' })).toBeNull();
+  });
+
+  it('says that it is interrupted, and what a guest can do about it', () => {
+    expect(badgeLabel({ ...onAir, voice: 'interrupted' })).toBe('Voice interrupted');
+    expect(badgeHasLiveDot({ ...onAir, voice: 'interrupted' })).toBe(false);
+    expect(statusNote({ ...onAir, voice: 'interrupted' })).toBe(
+      'You can press Listen now. Audio starts as soon as the voice is back.',
+    );
+    expect(statusNote({ ...listening, voice: 'interrupted' })).toBe(
+      'The AI voice is interrupted. It comes back by itself, so there is nothing to press.',
+    );
+  });
+
+  it('puts the link, the end of the broadcast and the mute first', () => {
+    const interrupted = { ...listening, voice: 'interrupted' } as const;
+    expect(badgeLabel({ ...interrupted, linkConnected: false })).toBe('Offline');
+    expect(badgeLabel({ ...interrupted, live: false })).toBe('Offline');
+    expect(badgeLabel({ ...interrupted, muted: true })).toBe('On air · muted');
+    expect(statusNote({ ...interrupted, muted: true })).toBe(
+      'This channel is muted. Audio resumes automatically when it is unmuted.',
+    );
+    expect(statusNote({ ...onAir, live: false, closeReason: 'dropped' })).toBe(
+      'This channel starts on its own as soon as the speaker is back.',
+    );
+  });
+
+  it('can be asked for while it is interrupted, and asked to stop waiting', () => {
+    const voice = 'interrupted';
+    const ready = listenActionState({ ...idle, ...onAir, voice, now });
+    expect(ready).toBe('ready');
+    for (const gap of ['starting', 'interrupted'] as const) {
+      const action = listenActionState({ ...playing, ...listening, voice: gap, now });
+      expect(action).toBe('waiting');
+      expect(playTargetLabel(action)).toBe('Stop waiting');
+    }
+    expect(listenActionState({ ...playing, ...listening, voice: null, now })).toBe('playing');
+    expect(listenActionState({ ...playing, ...listening, voice, muted: true, now })).toBe(
+      'playing',
+    );
+  });
+
+  it('lets a guest end the hold after its speaker dropped', () => {
+    const holding = { intent: 'holding', holdDeadline: now + HOLD_MS } as const;
+    const dropped = { ...onAir, ...holding, live: false, now } as const;
+    expect(listenActionState(dropped)).toBe('waiting');
+    expect(listenActionState({ ...dropped, kind: 'interpreted' })).toBe('holding');
+  });
+
+  it('shows no rings while it is silent', () => {
+    expect(showListenRings(true, false, null)).toBe(true);
+    expect(showListenRings(true, false, 'starting')).toBe(false);
+    expect(showListenRings(true, false, 'interrupted')).toBe(false);
+  });
+
+  it('resumes on the lock screen while it is waited for', () => {
+    expect(listenerMediaPlayAction('waiting', true)).toBe('resume');
+    expect(listenerMediaPlayAction('waiting', false)).toBe('ignore');
+  });
+
+  it('never speaks of an interpreter, and leaves an interpreted channel as it was', () => {
+    for (const live of [false, true]) {
+      for (const muted of [false, true, null]) {
+        for (const holding of [false, true]) {
+          for (const linkConnected of [false, true]) {
+            for (const isPlaying of [false, true]) {
+              for (const closeReason of ['ended', 'dropped', undefined] as const) {
+                for (const requested of [false, true]) {
+                  const facts = { live, muted, holding, linkConnected, isPlaying, requested };
+                  const input = { ...facts, ...(closeReason ? { closeReason } : {}) };
+                  for (const voice of ['starting', 'interrupted', null] as const) {
+                    const ai = { ...input, kind: 'ai_voice', voice } as const;
+                    expect(`${badgeLabel(ai)} ${statusNote(ai)}`).not.toMatch(/interpreter/i);
+                    const interpreted = { ...input, kind: 'interpreted', voice } as const;
+                    expect(badgeLabel(interpreted)).toBe(badgeLabel(input));
+                    expect(statusNote(interpreted)).toBe(statusNote(input));
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+});

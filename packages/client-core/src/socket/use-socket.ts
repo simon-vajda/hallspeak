@@ -26,12 +26,14 @@ import {
 import type { SocketAuth, SocketClient } from './client';
 import {
   type AnchoredHandover,
+  type AnchoredVoice,
   anchorHandover,
+  anchorVoice,
   initialSocketConnectionState,
   socketConnectionState,
 } from './state';
 
-export type { AnchoredHandover, SocketStatus } from './state';
+export type { AnchoredHandover, AnchoredVoice, SocketStatus } from './state';
 
 /** The four verbs a studio presses. None carries a payload; the server reads the caller. */
 export type HandoverAction =
@@ -75,6 +77,9 @@ export function useSocket(auth: SocketAuth | null, connect: SocketFactory) {
   const [studioSettings, setStudioSettings] = useState<StudioSettings | null>(null);
   const [aiTextStatus, setAiTextStatus] = useState<AiTextStatus | null>(null);
   const [aiText, setAiText] = useState<AiTextState>(noAiText);
+  // Kept through an outage like the settings, and null until a control page has heard it.
+  const [voice, setVoice] = useState<AnchoredVoice | null>(null);
+  const [voiceText, setVoiceText] = useState<AiTextState>(noAiText);
   const [socket, setSocket] = useState<SocketClient | null>(null);
   const channelStatusRef = useRef(channelStatusState);
   channelStatusRef.current = channelStatusState;
@@ -106,6 +111,8 @@ export function useSocket(auth: SocketAuth | null, connect: SocketFactory) {
     setStudioSettings(null);
     setAiTextStatus(null);
     setAiText(noAiText);
+    setVoice(null);
+    setVoiceText(noAiText);
     dispatchConnection({ type: 'start' });
     const s = connect({
       pin,
@@ -136,6 +143,7 @@ export function useSocket(auth: SocketAuth | null, connect: SocketFactory) {
       // The words already on screen stay; why no more arrive is no longer known.
       setAiTextStatus(null);
       setAiText(interruptAiText);
+      setVoiceText(interruptAiText);
       // The server ends a session by disconnecting it and Socket.IO does not retry that,
       // so it is terminal, not a blip. Reported as such or the screen promises a recovery
       // that will never come.
@@ -154,7 +162,15 @@ export function useSocket(auth: SocketAuth | null, connect: SocketFactory) {
     s.io.on('reconnect_attempt', onReconnectAttempt);
     s.on(
       'channel:status',
-      ({ slug, online: isOnline, muted, producerId, incomingProducerId, reason }) => {
+      ({
+        slug,
+        online: isOnline,
+        muted,
+        producerId,
+        incomingProducerId,
+        reason,
+        voice: guestVoice,
+      }) => {
         updateChannelStatuses((current) =>
           applyRealtimeStatus(current, slug, {
             online: isOnline,
@@ -162,6 +178,7 @@ export function useSocket(auth: SocketAuth | null, connect: SocketFactory) {
             producerId,
             incomingProducerId,
             ...(reason === undefined ? {} : { reason }),
+            ...(guestVoice === undefined ? {} : { voice: guestVoice }),
           }),
         );
       },
@@ -193,6 +210,15 @@ export function useSocket(auth: SocketAuth | null, connect: SocketFactory) {
     s.on('studio:settings', setStudioSettings);
     s.on('ai-text:status', setAiTextStatus);
     s.on('ai-text:text', (update) => setAiText((prev) => applyAiText(prev, update)));
+    s.on('voice:state', (state) => {
+      setVoice(anchorVoice(state, Date.now()));
+      // Off air, the audience is nobody's: the next broadcast is sent its own.
+      if (state.onAirMs === null) {
+        setListeners({});
+        setListenerHistory({});
+      }
+    });
+    s.on('voice:text', (update) => setVoiceText((prev) => applyAiText(prev, update)));
     // Sent unconditionally on connect and again on every claim or handover change.
     s.on('handover:state', (state) => {
       // Anchored here rather than at render: `remainingMs` is only true at receipt.
@@ -278,6 +304,16 @@ export function useSocket(auth: SocketAuth | null, connect: SocketFactory) {
     [socket],
   );
 
+  const muteVoice = useCallback(
+    async (muted: boolean) => {
+      if (!socket) {
+        throw new Error('No socket.');
+      }
+      unwrap(await socket.emitWithAck('voice:mute', { muted }));
+    },
+    [socket],
+  );
+
   const leaveChannel = useCallback(
     (slug: string) => {
       socket?.emit('channel:leave', { slug });
@@ -301,6 +337,8 @@ export function useSocket(auth: SocketAuth | null, connect: SocketFactory) {
     studioSettings,
     aiTextStatus,
     aiText,
+    voice,
+    voiceText,
     socket,
     joinChannel,
     leaveChannel,
@@ -309,5 +347,6 @@ export function useSocket(auth: SocketAuth | null, connect: SocketFactory) {
     confirmHandover,
     takeOver,
     showAiTextPanel,
+    muteVoice,
   };
 }

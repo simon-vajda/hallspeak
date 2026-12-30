@@ -119,8 +119,8 @@ export default function ReportSheet() {
         />
         <SheetCardRow
           label={INTERPRETER_LABEL}
-          value={check.interpreterLabel}
-          warn={check.interpreterWarn}
+          value={check.voiceLabel}
+          warn={check.voiceWarn}
           divided
         />
       </SheetCard>

@@ -173,11 +173,11 @@ export function ReportSheet({
               <span
                 className={cn(
                   'font-semibold text-sm',
-                  check.interpreterWarn ? 'text-warn-on-muted' : 'text-foreground',
+                  check.voiceWarn ? 'text-warn-on-muted' : 'text-foreground',
                 )}
               >
-                {check.interpreterLabel}
-                {check.interpreterKnown ? null : <span className="sr-only">Not known</span>}
+                {check.voiceLabel}
+                {check.voiceKnown ? null : <span className="sr-only">Not known</span>}
               </span>
             </div>
           </div>

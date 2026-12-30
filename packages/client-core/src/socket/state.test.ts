@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { anchorHandover, initialSocketConnectionState, socketConnectionState } from './state';
+import {
+  anchorHandover,
+  anchorVoice,
+  initialSocketConnectionState,
+  socketConnectionState,
+} from './state';
 
 describe('socketConnectionState', () => {
   it('orders a retryable drop before the reconnect attempt and successful recovery', () => {
@@ -136,5 +141,22 @@ describe('anchorHandover', () => {
       expiresAt: null,
       onAirStartedAt: null,
     });
+  });
+});
+
+describe('anchorVoice', () => {
+  const state = {
+    source: { name: 'Hungarian', state: 'live' },
+    targetLanguage: 'de',
+    condition: { state: 'speaking' },
+    muted: false,
+  } as const;
+
+  it('puts the start of the broadcast on this client clock', () => {
+    expect(anchorVoice({ ...state, onAirMs: 4_000 }, 10_000)).toEqual({
+      ...state,
+      onAirStartedAt: 6_000,
+    });
+    expect(anchorVoice({ ...state, onAirMs: null }, 10_000).onAirStartedAt).toBeNull();
   });
 });

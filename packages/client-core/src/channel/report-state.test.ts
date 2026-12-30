@@ -65,7 +65,7 @@ describe('selfCheck', () => {
     expect(selfCheck({ muted: false, live: true })).toMatchObject({
       volumeLabel: '—',
       volumeWarn: false,
-      interpreterLabel: 'Not muted',
+      voiceLabel: 'Not muted',
     });
   });
   it('flags a volume below 40 and not at 40', () => {
@@ -78,28 +78,40 @@ describe('selfCheck', () => {
 
   it('flags a muted interpreter and not an unmuted one', () => {
     expect(selfCheck({ volume: 80, muted: true, live: true })).toMatchObject({
-      interpreterLabel: 'Muted',
-      interpreterWarn: true,
+      voiceLabel: 'Muted',
+      voiceWarn: true,
     });
     expect(selfCheck({ volume: 80, muted: false, live: true })).toMatchObject({
-      interpreterLabel: 'Not muted',
-      interpreterWarn: false,
+      voiceLabel: 'Not muted',
+      voiceWarn: false,
     });
   });
 
   it('reads an unknown mute state as an em dash, never as Not muted', () => {
     const check = selfCheck({ volume: 80, muted: null, live: true });
 
-    expect(check.interpreterLabel).toBe('—');
-    expect(check.interpreterKnown).toBe(false);
-    expect(check.interpreterWarn).toBe(false);
+    expect(check.voiceLabel).toBe('—');
+    expect(check.voiceKnown).toBe(false);
+    expect(check.voiceWarn).toBe(false);
   });
 
   it('says nobody is broadcasting rather than reporting a mute state', () => {
     expect(selfCheck({ volume: 80, muted: null, live: false })).toMatchObject({
-      interpreterLabel: 'Not broadcasting',
-      interpreterKnown: true,
-      interpreterWarn: true,
+      voiceLabel: 'Not broadcasting',
+      voiceKnown: true,
+      voiceWarn: true,
     });
+  });
+
+  it('checks an AI voice instead of an interpreter', () => {
+    const voice = { muted: false, live: true, kind: 'ai_voice', voice: null } as const;
+    expect(selfCheck(voice)).toMatchObject({ voiceOf: 'The AI voice', voiceLabel: 'Not muted' });
+    expect(selfCheck({ ...voice, voice: 'interrupted' })).toMatchObject({
+      voiceLabel: 'Interrupted',
+      voiceWarn: true,
+    });
+    expect(selfCheck({ ...voice, voice: 'interrupted', muted: true }).voiceLabel).toBe('Muted');
+    expect(selfCheck({ ...voice, live: false }).voiceLabel).toBe('Not broadcasting');
+    expect(selfCheck({ muted: false, live: true }).voiceOf).toBe('The interpreter');
   });
 });

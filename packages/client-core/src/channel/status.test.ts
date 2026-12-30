@@ -132,6 +132,28 @@ describe('channel status reconciliation', () => {
   });
 });
 
+describe('the state of an AI voice', () => {
+  const online = { online: true, muted: false, producerId: 'p1', incomingProducerId: null };
+
+  it('comes with a status or a join, and is unknown again after a reconnect', () => {
+    const realtime = applyRealtimeStatus(initialChannelStatuses, 'german', {
+      ...online,
+      voice: 'interrupted',
+    });
+    expect(realtime.channels.german?.voice).toBe('interrupted');
+    expect(resetStatusOrdering(realtime).channels.german).not.toHaveProperty('voice');
+
+    const started = beginChannelJoin(initialChannelStatuses, 'german', true);
+    const joined = applyJoinStatus(started.state, started.ticket, { ...online, voice: null });
+    expect(joined.channels.german?.voice).toBeNull();
+  });
+
+  it('is left out where the server sent none', () => {
+    const state = applyRealtimeStatus(initialChannelStatuses, 'english', online);
+    expect(state.channels.english).toEqual({ ...online, revision: 1 });
+  });
+});
+
 describe('failed mute control reconciliation', () => {
   it('keeps an interpreter muted when their pause is rejected, rather than reopening the mic', () => {
     // The local pause already stopped the audio and they believe they are muted. Undoing it
