@@ -274,6 +274,7 @@ export interface ChannelListenerCount {
   channelId: number;
   slug: string;
   count: number;
+  muted: boolean;
 }
 
 export interface EventListenerCounts {
@@ -289,6 +290,7 @@ export function listenerCounts(): EventListenerCounts[] {
       channelId,
       slug,
       count: room.listenerCount(channelId),
+      muted: room.channelStatus(channelId).muted,
     })),
   }));
 }
@@ -918,6 +920,12 @@ export function revokeChannel(eventId: number, channelId: number, reason: Evicti
   handover.forgetChannel(channelId);
 
   presence.releaseChannel(channelId);
+  evictStudios(eventId, channelId, reason);
+}
+
+/** Every studio or control page on the channel goes, and what is on air stays on air. */
+export function evictStudios(eventId: number, channelId: number, reason: EvictionReason): void {
+  const room = state?.registry.get(eventId);
   for (const studio of presence.studios(channelId)) {
     room?.closePeer(studio.socketId);
     notifications.publish({ type: 'peer-evicted', socketId: studio.socketId, reason });

@@ -1,3 +1,5 @@
+import type { GuestVoiceState, VoiceCondition } from '@hallspeak/contract/socket';
+
 /** `missing` is a source whose channel was deleted; a disabled one is simply off air. */
 export type SourceState = 'missing' | 'off' | 'live' | 'muted';
 
@@ -21,22 +23,6 @@ export interface VoiceFacts {
   phase: SessionPhase;
 }
 
-/** What a control page is told; the first that applies, in this order. */
-export type ControlState =
-  | { state: 'no_source' }
-  | { state: 'needs_admin'; reason: 'no_key' | KeyProblem }
-  | { state: 'off_air' }
-  | { state: 'voice_muted' }
-  | { state: 'source_muted' }
-  | { state: 'interrupted' }
-  | { state: 'starting' }
-  | { state: 'waiting' }
-  | { state: 'speaking' }
-  | { state: 'ready' };
-
-/** What guests are told about a voice beyond being on air and muted. */
-export type GuestVoiceState = 'starting' | 'interrupted' | null;
-
 /** A session that is up proves the key, whatever another one was told. */
 function adminReason({ hasKey, problem, phase }: VoiceFacts): 'no_key' | KeyProblem | null {
   if (!hasKey) {
@@ -45,7 +31,8 @@ function adminReason({ hasKey, problem, phase }: VoiceFacts): 'no_key' | KeyProb
   return phase === 'waiting' || phase === 'speaking' ? null : problem;
 }
 
-export function controlState(facts: VoiceFacts): ControlState {
+/** What a control page is told: the first that applies, in this order. */
+export function controlState(facts: VoiceFacts): VoiceCondition {
   if (facts.source === 'missing') {
     return { state: 'no_source' };
   }

@@ -1,3 +1,4 @@
+import type { GuestVoiceState, VoiceCondition } from '@hallspeak/contract/socket';
 import type { Db } from '../../db/client';
 import type { ChannelRow } from '../../db/schema';
 import { logger } from '../../lib/log';
@@ -14,9 +15,7 @@ import { type Notification, notifications } from '../notifications';
 import { setVoiceStart } from './on-air';
 import type { AiVoiceProvider, VoiceProviderId, VoiceSession } from './provider';
 import {
-  type ControlState,
   controlState,
-  type GuestVoiceState,
   guestVoiceState,
   type KeyProblem,
   type SourceState,
@@ -30,9 +29,10 @@ const log = logger('ai-voice');
 export const SAME_BROADCAST_MS = 30_000;
 
 export interface VoiceStatus {
-  control: ControlState;
+  control: VoiceCondition;
   guest: GuestVoiceState;
   source: SourceState;
+  muted: boolean;
 }
 
 export interface AiVoicesOptions {
@@ -57,7 +57,7 @@ export class AiVoices {
   /** How each source last went off air. */
   private readonly sourceEnds = new Map<number, 'ended' | 'dropped'>();
   /** What was last told about each channel, so that nothing is told twice. */
-  private readonly told = new Map<number, string>();
+  private readonly told = new Map<number, { status: string; guest: GuestVoiceState }>();
 
   /** One key serves every voice, so what one finds out about it holds for all. */
   private problem: KeyProblem | null = null;
@@ -350,16 +350,24 @@ export class AiVoices {
       problem: this.problem,
       phase: voice?.phase ?? 'idle',
     };
-    return { control: controlState(facts), guest: guestVoiceState(facts), source };
+    return {
+      control: controlState(facts),
+      guest: guestVoiceState(facts),
+      source,
+      muted: facts.muted,
+    };
   }
 
   private tell(channel: ChannelRow): void {
-    const status = JSON.stringify(this.statusOf(channel));
+    const current = this.statusOf(channel);
+    const { guest } = current;
+    const status = JSON.stringify(current);
     const before = this.told.get(channel.id);
-    this.told.set(channel.id, status);
-    if (before !== undefined && before !== status) {
+    this.told.set(channel.id, { status, guest });
+    if (before && before.status !== status) {
       const { eventId, id: channelId } = channel;
-      notifications.publish({ type: 'voice-changed', eventId, channelId });
+      const forGuests = before.guest !== guest;
+      notifications.publish({ type: 'voice-changed', eventId, channelId, forGuests });
     }
   }
 }

@@ -111,7 +111,10 @@ export const AdminLiveChannel = z
     // Always true in today's payload — the media facade enumerates live channels only. It is
     // explicit so the events list reads a flag rather than inferring liveness from presence.
     online: z.boolean(),
+    muted: z.boolean(),
     listeners: z.int().nonnegative(),
+    // Null on an interpreted channel, and while nothing is wrong.
+    voiceProblem: z.enum(['interrupted', 'no_key', 'key_rejected', 'no_credit']).nullable(),
   })
   .openapi('AdminLiveChannel');
 

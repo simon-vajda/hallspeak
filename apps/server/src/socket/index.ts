@@ -14,7 +14,7 @@ import {
   sendHandoverState,
   takeOverHandover,
 } from './handlers/handover.handlers';
-import { applyNotification, releaseSocket, seedClaimAudience } from './handlers/lifecycle.handlers';
+import { applyNotification, releaseSocket, seedAudience } from './handlers/lifecycle.handlers';
 import {
   connectTransport,
   getCapabilities,
@@ -30,6 +30,7 @@ import {
   stopProducing,
 } from './handlers/media.handlers';
 import { resolveReports, submitReport } from './handlers/reports.handlers';
+import { muteVoice, sendVoiceState } from './handlers/voice.handlers';
 import { handshakeGate } from './handshake';
 import { on } from './lib/on';
 import { channelRoom, eventRoom } from './lib/rooms';
@@ -69,11 +70,14 @@ export function attachSocket(httpServer: ServerType): SocketServer {
     // and Socket.IO replays the auth payload on reconnect.
     socket.join(eventRoom(socket.data.eventId));
 
-    const speakerChannelId = socket.data.speakerChannelId;
+    const { speakerChannelId, controlChannelId } = socket.data;
     // Joining the channel room is all a claim buys. Liveness is the producer's to report,
     // so nothing is broadcast here — an open studio is not audio.
     if (speakerChannelId !== null) {
       socket.join(channelRoom(speakerChannelId));
+    }
+    if (controlChannelId !== null) {
+      socket.join(channelRoom(controlChannelId));
     }
 
     on(socket, 'ping', () => ({ serverTime: Date.now() }));
@@ -90,6 +94,8 @@ export function attachSocket(httpServer: ServerType): SocketServer {
     on(socket, 'handover:take-over', () => takeOverHandover(socket, socket.data));
 
     on(socket, 'ai-text:panel', (payload) => showAiTextPanel(socket, socket.data, payload));
+
+    on(socket, 'voice:mute', (payload) => muteVoice(socket.data, payload));
 
     on(socket, 'channel:report', (payload) => submitReport(db, socket, socket.data, payload));
     on(socket, 'channel:resolve-reports', (payload) =>
@@ -143,8 +149,17 @@ export function attachSocket(httpServer: ServerType): SocketServer {
       // A studio reconnecting onto a claim it still holds had that rebind published from
       // inside the handshake, before this socket could be addressed at all.
       if (presence.claimOf(speakerChannelId)?.socketId === socket.id) {
-        seedClaimAudience(db, io, socket.data.eventId, speakerChannelId, socket.id);
+        seedAudience(db, io, socket.data.eventId, speakerChannelId, socket.id);
       }
+    }
+    if (controlChannelId !== null) {
+      try {
+        sendVoiceState(db, socket, controlChannelId);
+        sendStudioSettings(db, socket, controlChannelId);
+      } catch (cause) {
+        log.error({ err: cause, socketId: socket.id }, 'could not send the state of an AI voice');
+      }
+      seedAudience(db, io, socket.data.eventId, controlChannelId, socket.id);
     }
   });
 

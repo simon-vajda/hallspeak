@@ -39,6 +39,9 @@ import {
   PingPayload,
   PingResponse,
   StudioSettings,
+  VoiceMutePayload,
+  VoiceMuteResponse,
+  VoiceState,
 } from '../schemas/socket';
 import { event } from './define';
 
@@ -94,6 +97,9 @@ export const clientToServer = {
    * the server's to know. It belongs to the socket and is sent again on every connect.
    */
   'ai-text:panel': event({ payload: AiTextPanelPayload, response: AiTextPanelResponse }),
+
+  /** Taken from any control page of the channel: they all see and control the same voice. */
+  'voice:mute': event({ payload: VoiceMutePayload, response: VoiceMuteResponse }),
 
   /** Where every negotiation starts, and restarts from after a reset. */
   'media:capabilities': event({
@@ -190,6 +196,10 @@ export const serverToClient = {
   /** To the claim holder with its panel on, like the text itself, and never to a room. */
   'ai-text:status': event({ payload: AiTextStatus }),
   'ai-text:text': event({ payload: AiTextUpdate }),
+
+  /** To each control page of an AI voice channel, and never to a room: guests are in it too. */
+  'voice:state': event({ payload: VoiceState }),
+  'voice:text': event({ payload: AiTextUpdate }),
 
   /** Discard every held media identifier and renegotiate; the socket itself survives. */
   'media:reset': event({ payload: MediaReset }),

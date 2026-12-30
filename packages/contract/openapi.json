@@ -431,16 +431,34 @@
           "online": {
             "type": "boolean"
           },
+          "muted": {
+            "type": "boolean"
+          },
           "listeners": {
             "type": "integer",
             "minimum": 0
+          },
+          "voiceProblem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "interrupted",
+              "no_key",
+              "key_rejected",
+              "no_credit",
+              null
+            ]
           }
         },
         "required": [
           "channelId",
           "slug",
           "online",
-          "listeners"
+          "muted",
+          "listeners",
+          "voiceProblem"
         ]
       },
       "AiTextLanguages": {

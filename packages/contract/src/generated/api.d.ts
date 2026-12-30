@@ -1632,7 +1632,10 @@ export interface components {
             /** @example english */
             slug: string;
             online: boolean;
+            muted: boolean;
             listeners: number;
+            /** @enum {string|null} */
+            voiceProblem: "interrupted" | "no_key" | "key_rejected" | "no_credit" | null;
         };
         AiTextLanguages: {
             languages: string[];

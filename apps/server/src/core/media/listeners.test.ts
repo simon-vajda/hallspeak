@@ -302,7 +302,10 @@ describe('listener counts through the media facade', () => {
     await listen('guest-a');
 
     expect(listenerCounts()).toEqual([
-      { eventId: EVENT, channels: [{ channelId: ENGLISH, slug: 'english', count: 1 }] },
+      {
+        eventId: EVENT,
+        channels: [{ channelId: ENGLISH, slug: 'english', count: 1, muted: false }],
+      },
     ]);
   });
 

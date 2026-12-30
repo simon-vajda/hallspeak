@@ -4,7 +4,6 @@ import { aiVoiceProviders } from './registry';
 import { AiVoices, type VoiceStatus } from './voices';
 
 export { voiceStartedAt } from './on-air';
-export type { ControlState, GuestVoiceState } from './state';
 export type { VoiceStatus } from './voices';
 
 let voices: AiVoices | null = null;

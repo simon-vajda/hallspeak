@@ -1,5 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createChannel } from '../../../core/channels.service';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createChannel, updateChannel } from '../../../core/channels.service';
 import { createEvent } from '../../../core/events.service';
 import type { Db } from '../../../db/client';
 import { type ApiRequest, createTestApi } from '../../../testing/api';
@@ -160,6 +160,58 @@ describe('POST /admin/channels/{id}/regenerate-speaker-code', () => {
     expect(res.status).toBe(200);
     expect(body.speakerCode).toMatch(/^[A-Za-z0-9_-]{32}$/);
     expect(body.speakerCode).not.toBe(channel.speakerCode);
+  });
+
+  it('ends an interpreted broadcast, and leaves an AI voice on air without its old pages', async () => {
+    const { isOnline } = await import('../../../core/media');
+    const { goLive, startFakeMedia } = await import('../../../core/media/testing');
+    const { startAiVoices, stopAiVoices } = await import('../../../core/ai-voice');
+    const { notifications } = await import('../../../core/notifications');
+    const { presence } = await import('../../../core/presence');
+    const source = seedChannel('regenerated-source');
+    updateChannel(db, source.id, { enabled: true });
+    const voice = createChannel(db, source.eventId, {
+      slug: 'regenerated-voice',
+      name: 'Voice',
+      enabled: true,
+      kind: 'ai_voice',
+      aiVoice: { sourceChannelId: source.id, targetLanguage: 'de', voice: null },
+    });
+    const { eventId } = source;
+    const evicted: string[] = [];
+    const unsubscribe = notifications.subscribe((fact) => {
+      if (fact.type === 'peer-evicted') {
+        evicted.push(fact.socketId);
+      }
+    });
+    const stopMedia = await startFakeMedia();
+    startAiVoices(db);
+    const regenerate = (id: number) =>
+      request(`/admin/channels/${id}/regenerate-speaker-code`, { method: 'POST' });
+    try {
+      await goLive({ eventId, socketId: 'speaker', channelId: source.id, slug: source.slug });
+      await vi.waitFor(() => expect(isOnline(eventId, voice.id)).toBe(true));
+      presence.registerStudio({
+        eventId,
+        channelId: voice.id,
+        sessionId: 'control-page',
+        socketId: 'control',
+      });
+
+      await regenerate(voice.id);
+      expect(evicted).toEqual(['control']);
+      expect(isOnline(eventId, voice.id)).toBe(true);
+
+      await regenerate(source.id);
+      expect(evicted).toEqual(['control', 'speaker']);
+      expect(isOnline(eventId, source.id)).toBe(false);
+    } finally {
+      unsubscribe();
+      stopAiVoices();
+      await stopMedia();
+      presence.release('control');
+      presence.release('speaker');
+    }
   });
 
   it('answers 404 for an unknown channel', async () => {

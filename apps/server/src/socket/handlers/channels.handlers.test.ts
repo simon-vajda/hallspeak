@@ -33,7 +33,13 @@ beforeEach(() => {
   const a = createEvent(db, { name: 'A', enabled: true });
   englishId = createChannel(db, a.id, { slug: 'english', name: 'English', enabled: true }).id;
   createChannel(db, a.id, { slug: 'german', name: 'German' });
-  authA = { eventId: a.id, pin: a.pin, speakerChannelId: null, studioSession: null };
+  authA = {
+    eventId: a.id,
+    pin: a.pin,
+    speakerChannelId: null,
+    controlChannelId: null,
+    studioSession: null,
+  };
 
   const b = createEvent(db, { name: 'B', enabled: true });
   foreignSlug = createChannel(db, b.id, { slug: 'klingon', name: 'Klingon', enabled: true }).slug;

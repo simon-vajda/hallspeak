@@ -58,6 +58,8 @@ export type Notification =
       type: 'voice-changed';
       eventId: number;
       channelId: number;
+      /** Whether guests see a difference too. */
+      forGuests: boolean;
     }
   /** Words of a running AI voice; a new `stream` number starts a new line. */
   | { type: 'voice-words'; eventId: number; channelId: number; update: AiTextUpdate }

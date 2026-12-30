@@ -173,6 +173,7 @@ export async function startConsuming(
   const consumer = await media.consume(ctx(socket, auth), {
     channelId: channel.id,
     rtpCapabilities: asMediasoup<types.RtpCapabilities>(payload.rtpCapabilities),
+    listenIn: auth.controlChannelId === channel.id,
   });
   // Hiding closes the consumers it finds, and this one may not have existed yet.
   if (!findChannelForSession(db, auth, payload.slug)) {

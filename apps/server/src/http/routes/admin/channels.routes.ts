@@ -6,7 +6,7 @@ import {
   regenerateSpeakerCode,
   updateChannel,
 } from '../../../core/channels.service';
-import { revokeChannel, setChannelHidden } from '../../../core/media';
+import { evictStudios, revokeChannel, setChannelHidden } from '../../../core/media';
 import { notifications } from '../../../core/notifications';
 import { db } from '../../../db';
 import { AppError } from '../../../lib/problem';
@@ -81,7 +81,9 @@ export const adminChannelRoutes = new OpenAPIHono({ defaultHook })
       return c.json(channelNotFound, 404);
     }
     // The sole mitigation for a leaked speaker code, and worth nothing unless it also
-    // evicts whoever is holding the old one right now.
-    revokeChannel(updated.eventId, updated.id, 'access_revoked');
+    // evicts whoever is holding the old one right now. Nobody speaks on an AI voice channel,
+    // so there it takes the control away and guests keep listening.
+    const revoke = updated.kind === 'ai_voice' ? evictStudios : revokeChannel;
+    revoke(updated.eventId, updated.id, 'access_revoked');
     return c.json(toAdminChannel(updated), 200);
   });

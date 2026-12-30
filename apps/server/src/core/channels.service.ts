@@ -78,6 +78,15 @@ export function findOpenChannelBySlug(
     .get();
 }
 
+/** Disabled ones too, so what it finds must not reach a guest. */
+export function findChannelBySlug(db: Db, eventId: number, slug: string): ChannelRow | undefined {
+  return db
+    .select()
+    .from(channels)
+    .where(and(eq(channels.eventId, eventId), eq(channels.slug, slug)))
+    .get();
+}
+
 export function findEnabledChannelBySpeakerCode(db: Db, code: string): ChannelRow | undefined {
   return db
     .select()

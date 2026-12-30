@@ -25,7 +25,7 @@ import {
   applyNotification,
   type LifecycleServer,
   releaseSocket,
-  seedClaimAudience,
+  seedAudience,
   sendInitialListenerCount,
   sendInitialListenerHistory,
 } from './lifecycle.handlers';
@@ -118,6 +118,7 @@ describe('releaseSocket', () => {
     eventId: EVENT,
     pin: '111111',
     speakerChannelId: ENGLISH,
+    controlChannelId: null,
     studioSession: STUDIO,
   };
 
@@ -171,6 +172,7 @@ describe('releaseSocket', () => {
       eventId: EVENT,
       pin: '111111',
       speakerChannelId: null,
+      controlChannelId: null,
       studioSession: null,
     };
 
@@ -540,7 +542,7 @@ describe('applyNotification claim changes', () => {
   it('seeds a studio that already holds the claim at connection time', () => {
     const { io, emitted } = fakeIo();
 
-    seedClaimAudience(db, io, eventId, channelId, 'speaker-a');
+    seedAudience(db, io, eventId, channelId, 'speaker-a');
 
     expect(emitted.map((entry) => entry.event)).toEqual(['channel:listeners', 'channel:reports']);
     expect(emitted.every((entry) => entry.room === 'speaker-a')).toBe(true);
@@ -607,6 +609,7 @@ describe('applyNotification claim changes', () => {
       eventId,
       pin: '111111',
       speakerChannelId: channelId,
+      controlChannelId: null,
       studioSession: STUDIO,
     };
     // A moving clock, or a claim restored a millisecond later would look unchanged and the
@@ -655,7 +658,7 @@ describe('applyNotification claim changes', () => {
     presence.registerStudio({ eventId, channelId, sessionId: STUDIO, socketId: 'speaker-a2' });
     presence.release('speaker-a');
 
-    seedClaimAudience(db, io, eventId, channelId, 'speaker-a2');
+    seedAudience(db, io, eventId, channelId, 'speaker-a2');
 
     const history = emitted.find((entry) => entry.event === 'channel:listener-history');
     expect(historyCounts(history?.payload)).toEqual([0, 3, 0]);
@@ -669,7 +672,7 @@ describe('applyNotification claim changes', () => {
       throw new Error('nope');
     });
 
-    seedClaimAudience(db, io, eventId, channelId, 'speaker-a');
+    seedAudience(db, io, eventId, channelId, 'speaker-a');
 
     expect(emitted.map((entry) => entry.event)).toEqual(['channel:listeners', 'channel:reports']);
     expect(records).toContainEqual(

@@ -87,8 +87,19 @@ beforeEach(async () => {
     enabled: true,
     aiText: { sourceChannelId: sourceId, targetLanguage: 'en' },
   }).id;
-  listener = { eventId, pin: event.pin, speakerChannelId: null, studioSession: null };
-  interpreter = { ...listener, speakerChannelId: englishId, studioSession: STUDIO };
+  listener = {
+    eventId,
+    pin: event.pin,
+    speakerChannelId: null,
+    controlChannelId: null,
+    studioSession: null,
+  };
+  interpreter = {
+    ...listener,
+    speakerChannelId: englishId,
+    controlChannelId: null,
+    studioSession: STUDIO,
+  };
 
   for (const id of [STUDIO, COLLEAGUE]) {
     presence.registerStudio({ eventId, channelId: englishId, sessionId: id, socketId: id });
