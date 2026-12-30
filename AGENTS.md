@@ -1,10 +1,11 @@
 # AGENTS.md
 
-Guidance for coding agents working in this repository. This file holds what applies everywhere; each app carries its own `AGENTS.md` for rules local to it, loaded when working there:
+Guidance for coding agents working in this repository. This file holds what applies everywhere; each app and the browser suite has its own `AGENTS.md` for rules local to it, loaded when working there:
 
 - `apps/server/AGENTS.md` — domain layers, persistence, auth, presence and handover, media, deployment.
 - `apps/web/AGENTS.md` — routing, shadcn customisations, design scale, studio/guest/admin surfaces, browser audio.
 - `apps/mobile/AGENTS.md` — Expo listener, native audio module, theme, sheets.
+- `tools/e2e/AGENTS.md` — browser end-to-end suite: stack, simulated microphones, sound checks.
 
 Keep these files current as decisions are made. A rule goes in the narrowest file that covers every place it applies. Rationale longer than a clause belongs in `docs/solutions`, linked from the rule.
 
@@ -31,6 +32,7 @@ Settings storage: mobile appearance is device-local (see mobile file); the wordi
 - `packages/contract` — hand-written Zod schemas and `createRoute()` definitions, consumed as TypeScript source (never built).
 - `packages/client-core` — platform-free client logic both apps consume as source.
 - `tools/openapi-codegen` — holds `typescript@5.9.3` for OpenAPI codegen only.
+- `tools/e2e` — Playwright suite that checks live audio through the built Docker image in Chromium, Firefox and WebKit.
 - `apps/server` — Hono + `@hono/zod-openapi`, Socket.IO, SQLite/Drizzle, mediasoup.
 - `apps/web` — Vite 8 + React 19 SPA, TanStack Router.
 - `apps/mobile` — Expo SDK 57 + React Native 0.86 listener.
@@ -44,6 +46,7 @@ Settings storage: mobile appearance is device-local (see mobile file); the wordi
 - `pnpm typecheck` — runs `pnpm gen` first, so a clean `git status` afterwards *is* the drift check.
 - `pnpm check` / `pnpm check:fix` — Biome, plus `version:check`.
 - `pnpm test` — Vitest in server, web, contract and client-core, plus `jest-expo` in mobile. `pnpm -r` silently skips a package without a matching script.
+- `pnpm e2e:image`, then `pnpm e2e` — the browser suite against a locally built image. Needs Docker; not part of `pnpm test`. Every pull request runs it as `Browser E2E`.
 - `pnpm build` — contract gen, web build, server build (`tsdown` + `scripts/copy-migrations.mjs`), web `dist` copied into `apps/server/dist/public`.
 
 ## Toolchain

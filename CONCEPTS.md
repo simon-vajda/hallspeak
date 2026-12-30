@@ -108,10 +108,13 @@ The episode stays open after its problem rows age out, but ends on confirmation,
 deliberate end to the Broadcast. A confirmation never claims that every Listener's audio is fixed.
 
 ### Playback hold
-A bounded recovery state entered only when an unexpected Producer close interrupts a Listener
-who was receiving audio. The Listener keeps the request for 30 seconds, resumes automatically if
-the Producer returns before the stored deadline, and otherwise returns to idle. A deliberate end,
-an expired deadline, or a lost link clears the hold immediately.
+A bounded recovery state entered when an unexpected Producer close interrupts a Listener who was
+receiving audio, or when a guest who had asked for audio reconnects and finds the Channel offline
+with no reason given, as after a server restart that the interpreter has not come back from yet.
+The Listener keeps the request for 30 seconds, resumes automatically if the Producer returns before
+the stored deadline, and otherwise returns to idle. A deliberate end or an expired deadline clears
+the hold. A lost link does not: the request outlives it, and the deadline applies once the link is
+back.
 
 ### PIN
 The short numeric code that grants listening on one Event. A guest types it or receives it inside a Listener link. It is regenerable, which revokes every link and printed code carrying the old value.

@@ -44,7 +44,12 @@ export function reconcileListenIntent(
   if (conditions.live) {
     return state.intent === 'holding' ? PLAYING_INTENT : state;
   }
-  if (state.intent === 'playing' && conditions.wasPlaying && conditions.closeReason === 'dropped') {
+  // A close seen on this connection always carries a reason. Offline without one is what a
+  // reconnected guest reads when the interpreter, cut off by the same outage, is not back yet.
+  const interrupted =
+    conditions.closeReason === undefined ||
+    (conditions.closeReason === 'dropped' && conditions.wasPlaying);
+  if (state.intent === 'playing' && interrupted) {
     return { intent: 'holding', holdDeadline: conditions.now + HOLD_MS };
   }
   if (

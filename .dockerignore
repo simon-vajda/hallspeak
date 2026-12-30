@@ -10,6 +10,7 @@ data/
 .gitignore
 .github
 docs
+tools/e2e
 Dockerfile
 .dockerignore
 compose.yaml

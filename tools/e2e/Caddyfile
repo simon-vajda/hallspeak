@@ -1,0 +1,14 @@
+{
+	admin off
+	auto_https disable_redirects
+	skip_install_trust
+	servers {
+		# Only TCP is published, so HTTP/3 must not be advertised.
+		protocols h1 h2
+	}
+}
+
+localhost {
+	tls internal
+	reverse_proxy hallspeak:3000
+}
