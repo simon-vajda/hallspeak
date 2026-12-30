@@ -4,6 +4,7 @@ import { allowToneMicrophone, installToneMicrophone } from './microphone';
 const ACCOUNT = { username: 'admin', password: 'e2e-password-1' };
 const EVENT = 'Sunday Service';
 const CHANNEL = 'English';
+export const AI_VOICE_CHANNEL = 'German';
 
 export type Invitation = { pin: string; speakerLink: string };
 
@@ -78,6 +79,31 @@ async function copySpeakerLink(page: Page): Promise<string> {
   return link;
 }
 
+/** Expects the event page, whose first channel becomes the source, and returns to it. */
+export async function addAiVoice(page: Page): Promise<void> {
+  await test.step('admin saves a key and adds an AI voice', async () => {
+    const event = page.url();
+    await page.goto('/admin/ai-settings');
+    const key = page.getByLabel('Gemini API key');
+    await key.fill('e2e-key');
+    await key.press('Enter');
+    await expect(page.getByText('Gemini accepts this key')).toBeVisible();
+
+    await page.goto(event);
+    await page.getByRole('button', { name: 'Add channel' }).click();
+    const form = page.getByRole('dialog');
+    await form.getByText('AI voice', { exact: true }).click();
+    await form.getByLabel('Name').fill(AI_VOICE_CHANNEL);
+    await form.getByRole('combobox', { name: 'Source channel' }).click();
+    await page.getByRole('option', { name: CHANNEL }).click();
+    await form.getByRole('combobox', { name: 'Target language' }).click();
+    await page.getByRole('option', { name: 'German', exact: true }).click();
+    await form.getByRole('switch', { name: 'Enable straight away' }).click();
+    await form.getByRole('button', { name: 'Add channel' }).click();
+    await expect(form).toBeHidden();
+  });
+}
+
 export async function goLive(browser: Browser, { speakerLink }: Invitation): Promise<Page> {
   return test.step('interpreter goes live', async () => {
     const page = await openPage(browser);
@@ -95,13 +121,17 @@ export async function goLive(browser: Browser, { speakerLink }: Invitation): Pro
   });
 }
 
-export async function joinAndListen(browser: Browser, { pin }: Invitation): Promise<Page> {
+export async function joinAndListen(
+  browser: Browser,
+  { pin }: Invitation,
+  channel = CHANNEL,
+): Promise<Page> {
   return test.step('guest joins with the PIN and listens', async () => {
     const page = await openPage(browser);
     await page.goto('/');
     await page.getByLabel('Event PIN').fill(pin);
     await page.getByRole('button', { name: 'Join event' }).click();
-    await page.getByRole('link', { name: CHANNEL }).click();
+    await page.getByRole('link', { name: channel }).click();
     await page.getByRole('button', { name: 'Listen' }).click();
     return page;
   });

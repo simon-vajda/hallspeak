@@ -13,6 +13,10 @@ services:
       MEDIA_RTC_PORT_BASE: 45400
       MEDIA_STUN_URL: ''
       NO_COLOR: 1
+      # `src/fake-gemini.ts`, which only the AI voice scenario starts.
+      AI_VOICE_TEST_ENDPOINT: http://host.docker.internal:45950
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
     ports:
       - '45400:45400/udp'
       - '45400:45400/tcp'

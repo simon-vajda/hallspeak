@@ -20,6 +20,7 @@ Playwright suite that drives the built Docker image in Chromium, Firefox and Web
 - `page.evaluate` counts as a user gesture. A check that audio starts without one must not run through it.
 - Select by role and visible name. The badge is the exception, because the studio prints `On air` twice.
 - The restart scenario stops the server in an orderly way. It proves nothing about recovery from a crash.
+- `src/fake-gemini.ts` stands in for Gemini and runs in the test's own process, so that a scenario can take it away and bring it back. The stack always points at it; only the AI voice scenario starts it. The suite never needs a real key.
 
 ## Adding a scenario
 
