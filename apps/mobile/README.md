@@ -1,6 +1,6 @@
 # @hallspeak/mobile
 
-The Hallspeak app for iOS and Android: Expo SDK 57, React Native 0.86, `expo-router`.
+The Hallspeak app for iOS and Android: Expo SDK 58, React Native 0.88, `expo-router`.
 
 ## What it does today
 
@@ -46,6 +46,19 @@ build of the store app instead of replacing it, and keeps its own event history.
 `ios/` and `android/` are generated and gitignored. `pnpm -F @hallspeak/mobile prebuild`
 regenerates both from `app.json` and `app.config.ts`; never hand-edit them. A checkout last
 prebuilt with the store bundle id needs one `prebuild` before `ios` or `android`.
+
+### Testing a release build
+
+Android release builds shrink code with R8 and the dev client does not, so a class removed by
+mistake fails only in a release build. Try one on a phone after any native change:
+
+```sh
+pnpm -F @hallspeak/mobile prebuild
+pnpm -F @hallspeak/mobile android --variant release
+pnpm -F @hallspeak/mobile ios --configuration Release --device
+```
+
+These are still `Hallspeak Dev`, so the store app and its event history stay in place.
 
 ### There is no `dev` script, on purpose
 
@@ -153,8 +166,8 @@ build uses the Mac's own Node and pnpm and ignores the versions `eas.json` pins,
 root test command runs two runners: Vitest for the server, the web app and the contract, and
 `jest-expo` here.
 
-- `jest` is pinned to **29**. `jest-expo@57` is built against that line, and under 30 every
-  suite fails inside Expo's winter runtime before a test reaches an assertion.
+- `jest-expo` needs `@react-native/jest-preset` as a direct dev dependency. Move it together
+  with `react-native`.
 - The suite is **helper-only** and must never render a component, which is why each screen
   keeps its logic in a pure module beside it under `src/screens/`, and so do the socket, media
   and audio layers (`src/socket/reconnect.ts`, `status.ts`, `src/media/stats-entry.ts`,
