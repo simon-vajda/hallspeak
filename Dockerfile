@@ -42,6 +42,11 @@ COPY . .
 ARG GIT_COMMIT
 ENV GIT_COMMIT=${GIT_COMMIT}
 
+# YYYYMMDD, set only for the `edge` image: the footer then prints `dev-<date>` in place of
+# the version. Unset is a release build.
+ARG DEV_BUILD_DATE
+ENV DEV_BUILD_DATE=${DEV_BUILD_DATE}
+
 # Chains contract generation, the Vite build, tsdown, the migration copy and the SPA
 # copy. The SPA's placement lives in scripts/copy-web-dist.mjs alone — this image
 # must never duplicate that knowledge, or a laptop run and a container run diverge.

@@ -103,8 +103,11 @@ emergency.
 
 - Stable tags are `server-vX.Y.Z` and `mobile-vX.Y.Z`, strict `X.Y.Z`, no prerelease. Nobody
   pushes one: publishing a release creates it, and the ruleset forbids moving or deleting it.
-- A version reaches `main` only through a bump pull request. Every push to `main` builds and
-  verifies the server image once and publishes it as `edge` and `sha-<7 chars>`.
+- A version reaches `main` only through a bump pull request. Every push to `main` is
+  verified, then built into two images of the same commit: `sha-<7 chars>`, which a release
+  promotes, and `edge`. They differ only in the web footer, which reads `vX.Y.Z · <commit>` in
+  the first and `dev-YYYYMMDD · <commit>` in the second, the date being the commit's in UTC.
+  The local dev server prints the development label too; a local `pnpm build` prints the version.
 - When that build succeeds, each track whose manifest version has no release yet gets a draft
   release targeting the built commit, titled `Server vX.Y.Z` or `Mobile vX.Y.Z`. Its notes,
   from `scripts/release-notes.mjs`, list the PRs merged since the track's newest published
@@ -135,8 +138,9 @@ emergency.
 
 ## Known limits
 
-- **`edge` images misreport their version.** An `edge` build carries the last released
-  manifest version while running unreleased code, so a mobile capability check against it can
+- **`edge` images misreport their version outside the web footer.** To the API, the handshake
+  and the startup log, an `edge` build carries the manifest version, usually the last released
+  one, while running unreleased code, so a mobile capability check against it can
   say `supported` for a protocol that has since moved. Accepted: `edge` is a channel for people
   who chose it, and the alternative — prerelease identifiers — would put a `-dev` suffix
   through gates that are numeric by design. Do not point a store build at an `edge` server.
