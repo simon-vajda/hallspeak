@@ -442,6 +442,9 @@ export function useMedia(socket: SocketClient | null) {
           // Snapshot before either recovery, not after: what ICE was working with is the
           // question, and a fresh attempt has not had time to nominate anything.
           await reportTransportPath(transport);
+          if (session.current !== active) {
+            throw new Error(SUPERSEDED);
+          }
           if (step === 'rebuild') {
             await rebuild();
             return;
