@@ -107,6 +107,7 @@ emergency.
   verified, then built into two images of the same commit: `sha-<7 chars>`, which a release
   promotes, and `edge`. They differ only in the web footer, which reads `vX.Y.Z · <commit>` in
   the first and `dev-YYYYMMDD · <commit>` in the second, the date being the commit's in UTC.
+  The local dev server prints the development label too; a local `pnpm build` prints the version.
 - When that build succeeds, each track whose manifest version has no release yet gets a draft
   release targeting the built commit, titled `Server vX.Y.Z` or `Mobile vX.Y.Z`. Its notes,
   from `scripts/release-notes.mjs`, list the PRs merged since the track's newest published
