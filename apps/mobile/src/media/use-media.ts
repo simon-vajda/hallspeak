@@ -4,13 +4,16 @@ import {
   beginRebuild,
   consumerClosed,
   consumerOpened,
+  createConsumerRequests,
   iceRecoveryDelay,
   iceRecoveryStep,
   initialMediaState,
   isCurrent,
+  isSuperseded,
   type MediaState,
   type MediaStats,
   type StatsSample,
+  SUPERSEDED,
   signalling,
   summarise,
   type TransportConnectionState,
@@ -27,17 +30,6 @@ import { logIceRecovery, reportTransportPath, watchConsumerTrack } from './diagn
 import { dueDeadlines, stalledSteps } from './ice-clock';
 import { inboundEntry } from './stats-entry';
 import { openTransport } from './transport';
-
-/**
- * A reset landed while this call was in flight, so its answer is stale. An expected
- * outcome of a reconnect race, not a failure — callers swallow it and let the reset's own
- * renegotiation take over.
- */
-export const SUPERSEDED = 'superseded';
-
-export function isSuperseded(error: unknown): boolean {
-  return error instanceof Error && error.message === SUPERSEDED;
-}
 
 interface Session {
   device: types.Device;
@@ -78,13 +70,6 @@ interface Session {
    * fact off the transport would hand every rebuild the long first-gather deadline.
    */
   iceConnectedOnce: Partial<Record<TransportDirection, boolean>>;
-  /**
-   * Keyed with the generation it began in. A rebuild bumps that, so a consume started
-   * against the discarded transport is no longer a valid answer for the replacement — and
-   * dropping the entry outright would let a second consume negotiate on the same transport
-   * while the first is still in flight, which is what `SessionDescription is NULL` is.
-   */
-  pendingConsumers: Map<string, { generation: number; promise: Promise<MediaStreamTrack> }>;
 }
 
 /**
@@ -117,6 +102,9 @@ export function useMedia(socket: SocketClient | null) {
   const previousSample = useRef<StatsSample | null>(null);
   const session = useRef<Session | null>(null);
   const pendingSession = useRef<Promise<Session> | null>(null);
+  // Held on the hook rather than on the session: after a reconnect the first consume is
+  // requested before any session exists.
+  const [consumerRequests] = useState(() => createConsumerRequests<MediaStreamTrack>());
   const stateRef = useRef(state);
   stateRef.current = state;
 
@@ -124,6 +112,7 @@ export function useMedia(socket: SocketClient | null) {
     const current = session.current;
     session.current = null;
     pendingSession.current = null;
+    consumerRequests.clear();
     if (!current) {
       return;
     }
@@ -138,7 +127,7 @@ export function useMedia(socket: SocketClient | null) {
     for (const transport of Object.values(current.transports)) {
       transport?.close();
     }
-  }, []);
+  }, [consumerRequests]);
 
   useEffect(() => {
     if (!socket) {
@@ -269,7 +258,6 @@ export function useMedia(socket: SocketClient | null) {
           iceRecoveryDue: {},
           iceRecoveryStartedAt: {},
           iceConnectedOnce: {},
-          pendingConsumers: new Map(),
         };
         session.current = created;
         setState((prev) => ({ ...prev, deviceLoaded: true }));
@@ -342,6 +330,9 @@ export function useMedia(socket: SocketClient | null) {
         delete active.transports[direction];
       }
       active.consumers.clear();
+      // A consume in flight belongs to the transport just closed. Left in place, the request
+      // made for the replacement would join it and fail with it.
+      consumerRequests.clear();
       try {
         // Only over a live socket. The ack deadline is a JavaScript timer, so behind a
         // locked screen a call made over a dropped connection neither answers nor times
@@ -451,6 +442,9 @@ export function useMedia(socket: SocketClient | null) {
           // Snapshot before either recovery, not after: what ICE was working with is the
           // question, and a fresh attempt has not had time to nominate anything.
           await reportTransportPath(transport);
+          if (session.current !== active) {
+            throw new Error(SUPERSEDED);
+          }
           if (step === 'rebuild') {
             await rebuild();
             return;
@@ -512,46 +506,7 @@ export function useMedia(socket: SocketClient | null) {
     setState((prev) => transportOpened(prev, direction, transport.id));
     armIceRecovery(transport.connectionState as TransportConnectionState);
     return transport;
-  }, [ensureSession, socket]);
-
-  /**
-   * One in-flight consume per channel, per generation. Both callers re-enter while the first
-   * is still awaiting: the effect driving them depends on the consumers map, which a close
-   * mutates synchronously. An entry from an older generation is not an answer to this
-   * request and is left to fail on its own guards rather than being adopted or cancelled.
-   */
-  const trackPending = useCallback(
-    (
-      slug: string,
-      generation: number,
-      start: () => Promise<MediaStreamTrack>,
-    ): Promise<MediaStreamTrack> => {
-      const started = session.current?.pendingConsumers.get(slug);
-      if (started && started.generation === generation) {
-        return started.promise;
-      }
-
-      const pending = start();
-      const active = session.current;
-      if (active) {
-        active.pendingConsumers.set(slug, { generation, promise: pending });
-        void pending
-          .catch(() => {})
-          .finally(() => {
-            // Only its own entry: a newer generation's consume may already have taken the
-            // slot, and clearing that one would leave the map lying about what is in flight.
-            if (
-              session.current === active &&
-              active.pendingConsumers.get(slug)?.promise === pending
-            ) {
-              active.pendingConsumers.delete(slug);
-            }
-          });
-      }
-      return pending;
-    },
-    [],
-  );
+  }, [consumerRequests, ensureSession, socket]);
 
   /** The negotiation both a first consume and a swap share; the consumer arrives paused. */
   const negotiateConsumer = useCallback(
@@ -613,17 +568,20 @@ export function useMedia(socket: SocketClient | null) {
   );
 
   const startConsuming = useCallback(
-    (slug: string): Promise<MediaStreamTrack> => {
-      // Snapshotted before anything is awaited, so a consume that began before a rebuild
-      // carries the generation it began in rather than the one it wakes up into.
-      const generation = stateRef.current.generation;
-      return trackPending(slug, generation, async () => {
+    (slug: string): Promise<MediaStreamTrack> =>
+      consumerRequests.request(slug, async (request) => {
+        // Snapshotted before anything is awaited, so a consume that began before a rebuild
+        // carries the generation it began in rather than the one it wakes up into.
+        const generation = stateRef.current.generation;
         const transport = await ensureTransport();
         const active = session.current;
+        const stillWanted = () => !request.withdrawn && session.current === active;
         if (!socket || !active) {
           throw new Error(SUPERSEDED);
         }
 
+        // Negotiated even when already withdrawn: a transport connects only on its first
+        // consume, and one left unconnected would start ICE recovery with nothing wrong.
         const api = signalling(socket);
         const { consumer, producerId } = await negotiateConsumer(
           slug,
@@ -633,6 +591,10 @@ export function useMedia(socket: SocketClient | null) {
           generation,
           () => true,
         );
+        if (!stillWanted()) {
+          discardConsumer(consumer, api);
+          throw new Error(SUPERSEDED);
+        }
 
         active.consumers.set(slug, consumer);
         setState((prev) => consumerOpened(prev, slug, consumer.id));
@@ -642,15 +604,26 @@ export function useMedia(socket: SocketClient | null) {
 
         // Resumed only once the track is in hand, per the server creating it paused: RTP
         // arriving before the decoder is ready is the usual cause of artefacts at join.
-        await api.resumeConsumer(consumer.id);
+        await api.resumeConsumer(consumer.id).catch((cause) => {
+          // A stop during the resume closes the consumer, and the server then refuses to
+          // resume it; that refusal is the stop working, not a failed listen.
+          if (stillWanted()) {
+            throw cause;
+          }
+        });
+        if (!stillWanted()) {
+          discardConsumer(consumer, api);
+          throw new Error(SUPERSEDED);
+        }
         return consumer.track;
-      });
-    },
-    [ensureTransport, negotiateConsumer, socket, trackPending],
+      }),
+    [consumerRequests, ensureTransport, negotiateConsumer, socket],
   );
 
   const stopConsuming = useCallback(
     async (slug: string) => {
+      // Before anything else: a negotiation still in flight has no consumer to close yet.
+      consumerRequests.withdraw(slug);
       const active = session.current;
       const consumer = active?.consumers.get(slug);
       if (!active || !consumer || !socket) {
@@ -665,7 +638,7 @@ export function useMedia(socket: SocketClient | null) {
       });
       await signalling(socket).closeConsumer(consumer.id);
     },
-    [socket],
+    [consumerRequests, socket],
   );
 
   /**
@@ -675,9 +648,9 @@ export function useMedia(socket: SocketClient | null) {
    * guest is never subscribed to two voices and never hears silence between them.
    */
   const swapConsumer = useCallback(
-    (slug: string, outgoing: string): Promise<MediaStreamTrack> => {
-      const generation = stateRef.current.generation;
-      return trackPending(slug, generation, async () => {
+    (slug: string, outgoing: string): Promise<MediaStreamTrack> =>
+      consumerRequests.request(slug, async () => {
+        const generation = stateRef.current.generation;
         const transport = await ensureTransport();
         const active = session.current;
         if (!socket || !active) {
@@ -702,12 +675,14 @@ export function useMedia(socket: SocketClient | null) {
         );
 
         watchConsumerTrack(consumer.track, slug);
-        await api.resumeConsumer(consumer.id);
+        await api.resumeConsumer(consumer.id).catch((cause) => {
+          discardConsumer(consumer, api);
+          throw cause;
+        });
         // Re-checked after the resume: a stop landing during it means the guest wants no
         // audio at all, and adopting the replacement now would start some.
         if (session.current !== active || !stillSwapping()) {
-          consumer.close();
-          void api.closeConsumer(consumer.id).catch(() => {});
+          discardConsumer(consumer, api);
           throw new Error(SUPERSEDED);
         }
 
@@ -721,9 +696,8 @@ export function useMedia(socket: SocketClient | null) {
           .closeConsumer(outgoing)
           .catch((cause) => logError('media: could not release the replaced consumer', cause));
         return consumer.track;
-      });
-    },
-    [ensureTransport, negotiateConsumer, socket, trackPending],
+      }),
+    [consumerRequests, ensureTransport, negotiateConsumer, socket],
   );
 
   /**
@@ -750,6 +724,12 @@ export function useMedia(socket: SocketClient | null) {
     restartSession,
     release: releaseSession,
   };
+}
+
+/** Closes a consumer nothing will play, on both sides: an open one keeps its guest counted. */
+function discardConsumer(consumer: types.Consumer, api: ReturnType<typeof signalling>): void {
+  consumer.close();
+  void api.closeConsumer(consumer.id).catch(() => {});
 }
 
 /** Often enough that a line going bad shows up within a sentence, cheap enough to ignore. */

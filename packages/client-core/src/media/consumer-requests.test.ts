@@ -12,7 +12,12 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+/** Lets settled promises run their callbacks. This package has no timer types to wait on. */
+const flush = async () => {
+  for (let turn = 0; turn < 20; turn += 1) {
+    await Promise.resolve();
+  }
+};
 
 /** A start function whose outcome the test decides, keeping the request it was handed. */
 function negotiation() {
