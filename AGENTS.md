@@ -134,6 +134,7 @@ Applies to the server and both clients.
 
 ## Working in this repo
 
+- After opening a pull request, request a CodeRabbit review once: `gh pr comment <number> --body '@coderabbitai review'`. For a draft, wait until it is marked ready. CodeRabbit does not start reviews by itself on open-source repositories with fewer than 10 stars; drop this rule once it does.
 - `docs/` is local-only scratch (plans, design handoffs, `docs/superpowers`) and gitignored on purpose; never stage it or "fix" its absence. Tracked exceptions: `docs/solutions`, `docs/versioning.md`. `.claude/skills` is tracked; `.claude/settings.local.json` is not.
 - Source comments must not depend on gitignored plan, requirement, decision, brainstorm or design identifiers. State the rationale self-contained or link tracked documentation.
 - Directories name the role; filenames name the entity plus a role suffix (`.service.ts`, `.mapper.ts`, `.routes.ts`, `.middleware.ts`, `.handlers.ts`). A stem already unique and role-descriptive takes none. Tests are colocated as `<module>.test.ts`. File a module by what it is, not by where its only consumer lives.
