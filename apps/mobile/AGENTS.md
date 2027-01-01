@@ -43,7 +43,7 @@ Rules local to the Expo listener. Repo-wide rules, the socket protocol, media re
 
 - `expo-router`: a file under `app/` is a route. Event and Channel are addressed by host and PIN (`app/events/[host]/[pin]/[slug].tsx`), not a stored record id, so a scanned code opens Event before anything is remembered. `src/links/route.ts` encodes nothing (a dot in a segment was verified to round-trip); it is the one place to change if a router version reserves the character.
 - `app/+native-intent.tsx` unwraps `open.hallspeak.app`'s `url` parameter through `parseListenerLink`; malformed links go Home. Associated domains and verified intent filters need the external host's association files, which are separate work.
-- Back controls follow fixed hierarchy: Channel dismisses to its Event URL, Event to Home, via `router.dismissTo`.
+- Back controls follow fixed hierarchy: Channel dismisses to its Event URL, Event to Home, via `router.dismissTo`. Channel gives Android's system Back the same target, because a channel opened from a link or a scan while the app runs has no Event under it. Do not use the router's `withAnchor` for that: it creates Event without its host and PIN.
 - Home's title is **Join**, not Listen: it opens speaker links too. A channel link carrying a non-empty `speaker_code` — entered, scanned or arriving through `+native-intent` — opens the `speaker-link` sheet via `destinationHref` in `src/links/route.ts`, which offers the system browser (`Linking.openURL`, never an in-app browser or WebView) or the listener channel. The app never sends, stores or logs the code. The sheet is addressed by validated host, PIN, slug and code and rebuilds the studio URL itself; it must never accept a URL param (`docs/solutions/conventions/a-registered-url-scheme-makes-every-route-param-untrusted.md`).
 
 ## Event connection
@@ -58,7 +58,7 @@ Rules local to the Expo listener. Repo-wide rules, the socket protocol, media re
 ## Media shell (`src/media`)
 
 - A receive-only port of the web media shell; the produce branch is absent, not dead code. Thresholds and step decisions come from the shared media state in `packages/client-core`.
-- The mediasoup handler is named (`ReactNative106`, typed against mediasoup-client's union so a rename fails `pnpm typecheck`); detection would read a browser user agent. `registerGlobals()` runs at app entry.
+- The mediasoup handler is named (`ReactNative106`, typed against mediasoup-client's union so a rename fails `pnpm typecheck`); detection would read a browser user agent. `registerGlobals()` runs at app entry. `react-native-webrtc` switches on all of its JavaScript loggers at import, so app entry also limits them to errors in a release build.
 - When the recovery ladder gives up, the Channel screen offers a session restart (there is no page to reload).
 
 ## Native audio module (`modules/hallspeak-audio`)
@@ -97,7 +97,7 @@ The app states the platform's audio settings and offers no control that would du
 - Every `Host` passes `matchContents={{ vertical: true }}` and `seedColor` (omitting it opts into Material You, letting wallpaper blur teal vs green).
 - Liquid glass is gated on `isGlassEffectAPIAvailable()`, not iOS version; Android never gets it. A `GlassView` ignores flex — give it a measured width. Glass tint is opt-in (tinted clear glass over light ground renders solid). Never set `opacity: 0` on a glass view or its parent; animate `glassEffectStyle` to `'none'`.
 - `ScreenGlow` is iOS-only, behind Home and the Channel thumb line. The Channel screen's upper wash belongs to `ListenTarget` itself. Event has no glow.
-- Every screen draws its header as content (`ScreenHeader`); the navigator supplies none. iOS: a glass disc with a chevron only. Android: Material's flat 48px target, no elevated bar. Background runs under the header. Its optional `menu` slot replaces the balancing spacer at the same width; Event and Channel put `HeaderMenu` there (`Share event` only once the screen has read its event, plus `Appearance`). Home keeps its own Appearance button.
+- Every screen draws its header as content (`ScreenHeader`); the navigator supplies none. iOS: a glass disc with a chevron only. Android: Material's flat 48px target, no elevated bar. Background runs under the header. Its top inset is corner-adapted, as is the scanner's, which keeps both clear of the iPad window controls. Its optional `menu` slot replaces the balancing spacer at the same width; Event and Channel put `HeaderMenu` there (`Share event` only once the screen has read its event, plus `Appearance`). Home keeps its own Appearance button.
 
 ## Screens
 

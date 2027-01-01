@@ -12,6 +12,7 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { registerGlobals } from 'react-native-webrtc';
+import WebRTCLogger from 'react-native-webrtc/src/Logger';
 import { DIALOG_OPTIONS, FULL_SCREEN_DIALOG_OPTIONS } from '@/components/dialog-options';
 import { SHEET_OPTIONS } from '@/components/sheet-options';
 import { ThemeProvider, useTheme } from '@/theme/provider';
@@ -19,6 +20,12 @@ import { ThemeProvider, useTheme } from '@/theme/provider';
 // Before anything can construct a mediasoup device: it reads the WebRTC constructors off
 // the global object, and a device built before this call would find none of them.
 registerGlobals();
+
+// Importing the library switches on all of its loggers, and each stats poll then writes a line
+// to the device log.
+if (!__DEV__) {
+  WebRTCLogger.enable(`${WebRTCLogger.ROOT_PREFIX}:*:ERROR`);
+}
 
 SplashScreen.preventAutoHideAsync().catch(() => {
   // Already hidden, which is not a failure worth showing a listener.
