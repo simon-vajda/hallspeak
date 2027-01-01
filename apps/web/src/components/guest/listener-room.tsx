@@ -33,6 +33,7 @@ import { VersionFooter } from '@/components/version-footer';
 import { useListenerMediaSession } from '@/lib/audio/use-listener-media-session';
 import { useMediaSessionCarrier } from '@/lib/audio/use-media-session-carrier';
 import { logError } from '@/lib/log';
+import { isPlaybackAborted } from '@/lib/media/playback-aborted';
 import { useChannelAudio } from '@/lib/media/use-channel-audio';
 import { cn } from '@/lib/utils';
 
@@ -148,9 +149,11 @@ export function ListenerRoom({
         setPlayback({ intent: 'playing', holdDeadline: null });
         return;
       case 'resume':
-        void element
-          ?.play()
-          .catch((cause) => logError('media: could not resume audio playback', cause));
+        void element?.play().catch((cause) => {
+          if (!isPlaybackAborted(cause)) {
+            logError('media: could not resume audio playback', cause);
+          }
+        });
         return;
       case 'ignore':
         return;
