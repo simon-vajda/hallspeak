@@ -68,7 +68,6 @@ jobs:
           # `latest`, so every commit needs one. `latest` is never set here, or every push
           # to main would move the tag operators pin against.
           tags: |
-            type=edge,branch=main
             type=sha,format=short
 
       - uses: docker/build-push-action@v6
@@ -88,3 +87,22 @@ jobs:
           provenance: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Committer date in UTC, so a rerun of the same commit prints the same label.
+      - id: commit
+        run: echo "date=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d)" >> "$GITHUB_OUTPUT"
+
+      # A build of its own because the web label is compiled in: a release promotes the
+      # short-SHA image unchanged, so that one must never carry the development label.
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: |
+            GIT_COMMIT=${{ github.sha }}
+            DEV_BUILD_DATE=${{ steps.commit.outputs.date }}
+          tags: ${{ env.IMAGE }}:edge
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: false
+          cache-from: type=gha

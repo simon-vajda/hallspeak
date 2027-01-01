@@ -26,7 +26,10 @@ function gitCommit(): string {
 }
 
 export default defineConfig({
-  define: { __GIT_COMMIT__: JSON.stringify(gitCommit()) },
+  define: {
+    __GIT_COMMIT__: JSON.stringify(gitCommit()),
+    __DEV_BUILD_DATE__: JSON.stringify(process.env.DEV_BUILD_DATE?.trim() ?? ''),
+  },
   plugins: [
     // Required by TanStack: the router plugin MUST come before @vitejs/plugin-react.
     tanstackRouter({ target: 'react', autoCodeSplitting: true }),
