@@ -149,6 +149,7 @@ public class HallspeakAudioModule: Module {
       try session.setActive(true)
       startTicking()
     } else {
+      PlaybackAudioDevice.shared.suspend()
       try session.setActive(false, options: .notifyOthersOnDeactivation)
       stopTicking()
     }

@@ -59,6 +59,7 @@ Rules local to the Expo listener. Repo-wide rules, the socket protocol, media re
 
 - A receive-only port of the web media shell; the produce branch is absent, not dead code. Thresholds and step decisions come from the shared media state in `packages/client-core`.
 - The mediasoup handler is named (`ReactNative106`, typed against mediasoup-client's union so a rename fails `pnpm typecheck`); detection would read a browser user agent. `registerGlobals()` runs at app entry. `react-native-webrtc` switches on all of its JavaScript loggers at import, so app entry also limits them to errors in a release build.
+- `createConsumerRequests` (`packages/client-core`, shared with web) allows one consume in flight per channel. It is held on the hook, not on the session: after a reconnect the first consume is requested before a session exists, and a second one then plays a stream nothing can stop.
 - When the recovery ladder gives up, the Channel screen offers a session restart (there is no page to reload).
 
 ## Native audio module (`modules/hallspeak-audio`)

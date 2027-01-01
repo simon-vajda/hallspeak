@@ -46,6 +46,7 @@ An implementation of `RTCAudioDevice` owns the session, so it also owns interrup
 - On `.began` the device marks itself stopped and calls `notifyAudioOutputInterrupted`. The module emits `onRemotePause`, so the screen shows Play rather than Pause over silence, matching Android's focus loss.
 - On `.ended` with `.shouldResume` (a call ending) the module emits `onRemotePlay`.
 - `setPlaybackState(true)` reactivates the session and calls `PlaybackAudioDevice.resume()`, which restarts the unit on the audio device module's thread.
+- Deactivating the session also stops the unit without telling libwebrtc, so `deactivate` calls `PlaybackAudioDevice.suspend()` first. Without it the unit stays marked as running, `resume()` does nothing, and the next play is silent for as long as any stream is still open.
 - When headphones are removed, iOS pauses the now-playing app through the remote command center, like any media app.
 
 ## Prevention

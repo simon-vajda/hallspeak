@@ -1,8 +1,7 @@
-import { consumerPlan, mayAttachConsumerTrack } from '@hallspeak/client-core/media';
+import { consumerPlan, isSuperseded, mayAttachConsumerTrack } from '@hallspeak/client-core/media';
 import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 import { logError } from '@/lib/log';
 import { isPlaybackAborted } from './playback-aborted';
-import { isSuperseded } from './superseded';
 import type { useMedia } from './use-media';
 
 /**

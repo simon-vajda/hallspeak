@@ -5,7 +5,12 @@ import type {
   AnchoredRow,
 } from '@hallspeak/client-core/channel';
 import { type ChannelStatusEntry, rollbackMutedAfterFailure } from '@hallspeak/client-core/channel';
-import { isAudioConnected, isLinkUp, useLinkState } from '@hallspeak/client-core/media';
+import {
+  isAudioConnected,
+  isLinkUp,
+  isSuperseded,
+  useLinkState,
+} from '@hallspeak/client-core/media';
 import type { AnchoredHandover, SocketClient, SocketStatus } from '@hallspeak/client-core/socket';
 import type { components } from '@hallspeak/contract/openapi';
 import type { AiTextStatus, StudioSettings } from '@hallspeak/contract/socket';
@@ -20,7 +25,6 @@ import { useAudioPreferences } from '@/lib/audio/use-audio-preferences';
 import { useMicCapture } from '@/lib/audio/use-mic-capture';
 import type { BroadcastFailure } from '@/lib/broadcast-failure-copy';
 import { logError } from '@/lib/log';
-import { isSuperseded } from '@/lib/media/superseded';
 import { useMedia } from '@/lib/media/use-media';
 import { guestAccess } from '@/lib/studio-access';
 import {

@@ -5,16 +5,19 @@ import {
   canRollbackProducerControl,
   consumerClosed,
   consumerOpened,
+  createConsumerRequests,
   iceRecoveryDelay,
   iceRecoveryStep,
   initialMediaState,
   isCurrent,
+  isSuperseded,
   type MediaState,
   type MediaStats,
   type ProducerControlIdentity,
   producerClosed,
   producerOpened,
   type StatsSample,
+  SUPERSEDED,
   signalling,
   summarise,
   type TransportConnectionState,
@@ -25,10 +28,8 @@ import type { SocketClient } from '@hallspeak/client-core/socket';
 import type { types } from 'mediasoup-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { logError } from '@/lib/log';
-import { createConsumerRequests } from './consumer-requests';
 import { loadDevice } from './device';
 import { logIceRecovery, reportTransportPath, watchConsumerTrack } from './diagnostics';
-import { isSuperseded, SUPERSEDED } from './superseded';
 import { openTransport } from './transport';
 
 interface Session {

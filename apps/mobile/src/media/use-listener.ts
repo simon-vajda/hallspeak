@@ -11,6 +11,7 @@ import {
   consumerPlan,
   filledBars,
   isLinkUp,
+  isSuperseded,
   type LinkState,
   linkLabel,
   useLinkState,
@@ -18,7 +19,6 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useEventSocket } from '@/socket/provider';
 import { logError } from '../log';
-import { isSuperseded } from './use-media';
 
 export interface ListenerView {
   actionState: ListenActionState;

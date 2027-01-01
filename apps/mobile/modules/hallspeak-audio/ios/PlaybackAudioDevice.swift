@@ -195,6 +195,16 @@ final class PlaybackAudioDevice: NSObject, RTCAudioDevice {
     }
   }
 
+  /// Stops output before the session is deactivated, which stops the unit without telling it.
+  /// Left marked as running, `resume` would find nothing to restart.
+  func suspend() {
+    delegate?.dispatchSync { [weak self] in
+      guard let self, self.running, let unit = self.unit else { return }
+      AudioOutputUnitStop(unit)
+      self.running = false
+    }
+  }
+
   @objc private func interrupted(_ notification: Notification) {
     guard
       let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
