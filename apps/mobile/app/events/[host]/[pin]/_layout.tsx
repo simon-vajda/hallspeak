@@ -9,7 +9,7 @@ import { useColors } from '@/theme/provider';
  * so a deep link straight to a channel would otherwise leave no Event screen underneath and
  * the Channel screen's back control nothing to return to.
  */
-export const unstable_settings = { initialRouteName: 'index' };
+export const unstable_settings = { anchor: 'index' };
 
 /** Owns the event's one socket, so both screens and both sheets read the same connection. */
 export default function EventLayout() {

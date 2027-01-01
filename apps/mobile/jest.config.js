@@ -13,6 +13,7 @@ const ALLOWED = [
   '@expo-google-fonts',
   'react-navigation',
   '@react-navigation',
+  'standard-navigation',
   'lucide-react-native',
 ].join('|');
 
