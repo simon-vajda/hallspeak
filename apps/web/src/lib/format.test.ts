@@ -108,23 +108,29 @@ describe('eventStatusLabel', () => {
   });
 });
 
+const unmuted = { muted: false, voiceProblem: null };
+
 describe('channelBroadcast', () => {
   it('separates the on-air state from its listener count', () => {
-    expect(channelBroadcast({ online: true, listeners: 37 }, true)).toEqual({
+    expect(channelBroadcast({ online: true, listeners: 37, ...unmuted }, true)).toEqual({
       state: 'on-air',
       listeners: 37,
+      ...unmuted,
     });
   });
 
   it('is still on air with nobody listening yet', () => {
-    expect(channelBroadcast({ online: true, listeners: 0 }, true)).toEqual({
+    expect(channelBroadcast({ online: true, listeners: 0, ...unmuted }, true)).toEqual({
       state: 'on-air',
       listeners: 0,
+      ...unmuted,
     });
   });
 
   it('reports an idle channel as offline, with no count', () => {
-    expect(channelBroadcast({ online: false, listeners: 0 }, true)).toEqual({ state: 'offline' });
+    expect(channelBroadcast({ online: false, listeners: 0, ...unmuted }, true)).toEqual({
+      state: 'offline',
+    });
   });
 
   it('reports a channel absent from a healthy payload as offline', () => {
@@ -137,6 +143,8 @@ describe('channelBroadcast', () => {
 
   it('withholds even where the last payload said the channel was on air', () => {
     // A stale value is indistinguishable from a fresh one, so it is not offered as either.
-    expect(channelBroadcast({ online: true, listeners: 37 }, false)).toEqual({ state: 'withheld' });
+    expect(channelBroadcast({ online: true, listeners: 37, ...unmuted }, false)).toEqual({
+      state: 'withheld',
+    });
   });
 });

@@ -15,6 +15,8 @@ let live: { pin: string; slug: string; speakerCode: string; channelId: number; e
 let disabledEvent: { pin: string };
 let disabledChannel: { pin: string; slug: string; speakerCode: string };
 let otherChannelCode: string;
+let disabledVoice: { slug: string; speakerCode: string };
+let voiceOfDisabledEvent: { slug: string; speakerCode: string };
 let hiddenChannel: { slug: string; speakerCode: string; id: number };
 
 beforeAll(async () => {
@@ -36,6 +38,17 @@ beforeAll(async () => {
 
   const nextMonth = createEvent(db, { name: 'Next Month' });
   disabledEvent = { pin: nextMonth.pin };
+
+  const voiceOf = (eventId: number, sourceChannelId: number) =>
+    createChannel(db, eventId, {
+      slug: 'polish',
+      name: 'Polish',
+      kind: 'ai_voice',
+      aiVoice: { sourceChannelId, targetLanguage: 'pl', voice: null },
+    });
+  disabledVoice = voiceOf(event.id, english.id);
+  const later = createChannel(db, nextMonth.id, { slug: 'english', name: 'English' });
+  voiceOfDisabledEvent = voiceOf(nextMonth.id, later.id);
 
   hiddenChannel = createChannel(db, event.id, {
     slug: 'original',
@@ -59,8 +72,8 @@ describe('GET /events/{pin}', () => {
       name: 'Sunday Service',
       description: 'Weekly',
       channels: [
-        { slug: 'english', name: 'English', online: false },
-        { slug: 'spanish', name: 'Spanish', online: false },
+        { slug: 'english', name: 'English', kind: 'interpreted', online: false },
+        { slug: 'spanish', name: 'Spanish', kind: 'interpreted', online: false },
       ],
     });
   });
@@ -166,7 +179,7 @@ describe('GET /events/{pin}/{slug}', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       event: { pin: live.pin, name: 'Sunday Service' },
-      channel: { slug: 'english', name: 'English', online: false },
+      channel: { slug: 'english', name: 'English', kind: 'interpreted', online: false },
       role: 'listener',
     });
   });
@@ -202,6 +215,51 @@ describe('GET /events/{pin}/{slug}', () => {
     );
 
     expect(res.status).toBe(404);
+  });
+
+  it('tells the current code of a disabled AI voice that it is switched off', async () => {
+    const res = await api.request(
+      `/events/${live.pin}/polish?speaker_code=${disabledVoice.speakerCode}`,
+    );
+
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      code: 'channel_disabled',
+      message: 'Polish is switched off',
+    });
+  });
+
+  it('tells it for a hidden AI voice too, and still only with its current code', async () => {
+    const hidden = createChannel(db, live.eventId, {
+      slug: 'czech',
+      name: 'Czech',
+      hidden: true,
+      kind: 'ai_voice',
+      aiVoice: { sourceChannelId: hiddenChannel.id, targetLanguage: 'cs', voice: null },
+    });
+    const path = `/events/${live.pin}/czech`;
+
+    expect((await api.request(`${path}?speaker_code=${hidden.speakerCode}`)).status).toBe(403);
+    expect((await api.request(path)).status).toBe(404);
+    expect((await api.request(`${path}?speaker_code=nope`)).status).toBe(404);
+  });
+
+  it('gives a disabled AI voice away to nobody else', async () => {
+    const answerTo = async (path: string) => {
+      const res = await api.request(path);
+      return { status: res.status, body: await res.text() };
+    };
+    const unknown = await answerTo(`/events/${live.pin}/klingon`);
+
+    for (const path of [
+      `/events/${live.pin}/polish`,
+      `/events/${live.pin}/polish?speaker_code=`,
+      `/events/${live.pin}/polish?speaker_code=nope`,
+      `/events/${live.pin}/polish?speaker_code=${live.speakerCode}`,
+      `/events/${disabledEvent.pin}/polish?speaker_code=${voiceOfDisabledEvent.speakerCode}`,
+    ]) {
+      expect(await answerTo(path)).toEqual(unknown);
+    }
   });
 
   it('answers 404 for an unknown slug', async () => {

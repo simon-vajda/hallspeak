@@ -1,4 +1,5 @@
 import { LISTENER_HISTORY_WINDOW_MS, type ListenerHistoryPoint } from '@hallspeak/contract/socket';
+import { voiceStartedAt } from './ai-voice/on-air';
 import { presence } from './presence';
 
 interface StoredPoint {
@@ -33,7 +34,8 @@ const keyOf = (eventId: number, channelId: number) => `${eventId}:${channelId}`;
  * on every speaker reconnect, which would wipe the chart during a blip, while the claim
  * survives reconnects, negotiated handovers and take-overs. A missing claim is not an end —
  * a holder dropping while a colleague waits empties it for the moment the handover completes
- * with the same start — so it records into the series unchanged.
+ * with the same start — so it records into the series unchanged. Nobody holds a claim on an
+ * AI voice channel, whose own on-air start takes its place.
  */
 export class ListenerHistoryRegistry {
   private readonly channels = new Map<string, ChannelHistory>();
@@ -45,7 +47,8 @@ export class ListenerHistoryRegistry {
     this.now = options.now ?? (() => Date.now());
     this.windowMs = options.windowMs ?? LISTENER_HISTORY_WINDOW_MS;
     this.claimStartedAt =
-      options.claimStartedAt ?? ((channelId) => presence.claimOf(channelId)?.startedAt);
+      options.claimStartedAt ??
+      ((channelId) => presence.claimOf(channelId)?.startedAt ?? voiceStartedAt(channelId));
   }
 
   /** A coalesced listener count for the channel, kept only where it differs from the last. */

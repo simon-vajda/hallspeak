@@ -12,6 +12,8 @@ export interface SelectOption<Value> {
   label: string;
   /** Shown beside the label in the list only. */
   note?: ReactNode;
+  /** A second line in the list only. */
+  detail?: string;
 }
 
 /** The select of an admin form on a filled panel, in the shape of the fields around it. */
@@ -57,7 +59,14 @@ export function OptionSelect<Value extends string | number>({
       <SelectContent alignItemWithTrigger={false} className="p-1">
         {options.map((option) => (
           <SelectItem key={option.value} value={option.value} className="py-2 pr-9 pl-3">
-            <span className="flex-1 truncate">{option.label}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate">{option.label}</span>
+              {option.detail && (
+                <span className="block text-meta whitespace-normal text-muted-foreground">
+                  {option.detail}
+                </span>
+              )}
+            </span>
             {option.note}
           </SelectItem>
         ))}

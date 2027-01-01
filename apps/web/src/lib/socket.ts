@@ -1,4 +1,9 @@
-import { createSocket, type SocketAuth, type SocketClient } from '@hallspeak/client-core/socket';
+import {
+  createSocket,
+  type SocketAuth,
+  type SocketClient,
+  type SocketFactory,
+} from '@hallspeak/client-core/socket';
 import { CLIENT_VERSION } from '@/version';
 
 /**
@@ -11,4 +16,9 @@ export function connectSocket(auth: SocketAuth): SocketClient {
   const socket = createSocket({ clientType: 'web', clientVersion: CLIENT_VERSION, auth });
   socket.connect();
   return socket;
+}
+
+/** `useSocket` opens a new socket for a new factory identity, and clears what the old one held. */
+export function newConnection(): SocketFactory {
+  return (auth: SocketAuth) => connectSocket(auth);
 }

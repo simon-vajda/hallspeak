@@ -37,6 +37,15 @@ export const OFFLINE: ChannelBroadcastStatus = {
   incomingProducerId: null,
 };
 
+export interface ChannelDemand {
+  guests: number;
+  listenIns: number;
+}
+
+function isListenIn(consumer: types.Consumer): boolean {
+  return (consumer.appData as { listenIn?: unknown }).listenIn === true;
+}
+
 export interface RoomInit {
   eventId: number;
   router: types.Router;
@@ -103,15 +112,16 @@ export class Room {
   }
 
   /**
-   * Stops everybody receiving the channel while its producers stay up. The ids are read
-   * first, because a closing consumer can promote the incoming producer.
+   * Stops every guest receiving the channel while its producers stay up; whoever listens in
+   * from a control page goes on hearing it. The ids are read first, because a closing
+   * consumer can promote the incoming producer.
    */
   closeConsumers(channelId: number): void {
     const producerIds = [this.producers.get(channelId)?.id, this.incoming.get(channelId)?.id];
     for (const peer of this.peers.values()) {
       for (const producerId of producerIds) {
         const consumer = producerId && peer.consumerForProducer(producerId);
-        if (consumer) {
+        if (consumer && !isListenIn(consumer)) {
           peer.closeConsumer(consumer.id);
         }
       }
@@ -242,17 +252,23 @@ export class Room {
    * zero again the moment the producer closes, because mediasoup closes its consumers.
    */
   listenerCount(channelId: number): number {
+    return this.demand(channelId).guests;
+  }
+
+  /** Everybody receiving this channel, with the control pages listening in told apart. */
+  demand(channelId: number): ChannelDemand {
+    const demand = { guests: 0, listenIns: 0 };
     const producer = this.producers.get(channelId);
     if (!producer || producer.closed) {
-      return 0;
+      return demand;
     }
-    let count = 0;
     for (const peer of this.peers.values()) {
       if (peer.isListeningTo(producer.id)) {
-        count += 1;
+        const consumer = peer.consumerForProducer(producer.id);
+        demand[consumer && isListenIn(consumer) ? 'listenIns' : 'guests'] += 1;
       }
     }
-    return count;
+    return demand;
   }
 
   // --- peers ------------------------------------------------------------------

@@ -1,27 +1,26 @@
 import {
+  AI_VOICE_NOTE,
   badgeHasLiveDot,
   badgeLabel,
   hasRequestedAudio,
   type ListenIntentState,
   listenActionState,
   listenerMediaPlayAction,
+  playbackTitle,
   playTargetLabel,
   reconcileListenIntent,
   reportsFor,
   showListenRings,
   statusNote,
 } from '@hallspeak/client-core/channel';
-import {
-  consumerPlan,
-  isLinkUp,
-  mayAttachConsumerTrack,
-  useLinkState,
-} from '@hallspeak/client-core/media';
+import { isLinkUp, useLinkState } from '@hallspeak/client-core/media';
 import type { SocketStatus } from '@hallspeak/client-core/socket';
 import type { components } from '@hallspeak/contract/openapi';
+import type { GuestVoiceState } from '@hallspeak/contract/socket';
 import { Link } from '@tanstack/react-router';
 import { ChevronLeft, Loader2, Pause, Play } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AiVoiceChip } from '@/components/ai-voice-chip';
 import { AppHeader } from '@/components/app-header';
 import { ConnectionLine } from '@/components/connection-line';
 import { AppNotice } from '@/components/guest/app-notice';
@@ -34,7 +33,7 @@ import { VersionFooter } from '@/components/version-footer';
 import { useListenerMediaSession } from '@/lib/audio/use-listener-media-session';
 import { useMediaSessionCarrier } from '@/lib/audio/use-media-session-carrier';
 import { logError } from '@/lib/log';
-import { isSuperseded } from '@/lib/media/superseded';
+import { useChannelAudio } from '@/lib/media/use-channel-audio';
 import { cn } from '@/lib/utils';
 
 type PublicChannel = components['schemas']['PublicChannel'];
@@ -52,6 +51,7 @@ export function ListenerRoom({
   channel,
   live,
   muted,
+  voice,
   producerId,
   incomingProducerId,
   closeReason,
@@ -65,6 +65,8 @@ export function ListenerRoom({
   live: boolean;
   /** Socket-authoritative; null while an online REST seed is reconciled. */
   muted: boolean | null;
+  /** What an AI voice is doing while it is silent; always null on an interpreted channel. */
+  voice: GuestVoiceState;
   /** Producer this listener should be receiving; null until a status names one. */
   producerId: string | null;
   /** Set only while a replacement interpreter is transmitting beside the current one. */
@@ -117,6 +119,9 @@ export function ListenerRoom({
     now,
   });
   const badgeInput = {
+    kind: channel.kind,
+    voice,
+    requested: hasRequestedAudio(resolvedPlayback),
     live,
     muted,
     holding: resolvedPlayback.intent === 'holding',
@@ -124,6 +129,9 @@ export function ListenerRoom({
   };
   const actionState = listenActionState({
     ...resolvedPlayback,
+    kind: channel.kind,
+    voice,
+    muted,
     live,
     isPlaying,
     linkConnected,
@@ -161,8 +169,8 @@ export function ListenerRoom({
 
   useListenerMediaSession({
     audio,
-    available: actionState === 'ready' || actionState === 'playing',
-    channelName: channel.name,
+    available: actionState === 'ready' || actionState === 'playing' || actionState === 'waiting',
+    channelName: playbackTitle(channel),
     eventName,
     onPlay: startListening,
     onPause: pauseListening,
@@ -217,110 +225,16 @@ export function ListenerRoom({
     return () => clearTimeout(timer);
   }, [playback.intent, playback.holdDeadline, live, closeReason, linkConnected, wasPlaying]);
 
-  /**
-   * Producer existence is safe to gate on because it arrives independently of the guest's
-   * gesture. This is not the deadlock where the signal can only arrive after the control
-   * has already been pressed.
-   *
-   * What to open and what to close is `consumerPlan`'s decision, not this effect's: a
-   * switch, an interpreter dropping and a hold overlap, and deciding them
-   * separately here is how the previous channel's consumer gets left open.
-   */
-  const { startConsuming, stopConsuming, swapConsumer, consumedProducers } = media;
-  const consumers = media.state.consumers;
-  const activeSlug =
-    resolvedPlayback.intent === 'playing' || resolvedPlayback.intent === 'holding'
-      ? channel.slug
-      : null;
-  const online = live && linkConnected;
-  const playbackIntentRef = useRef({ activeSlug, online });
-  useLayoutEffect(() => {
-    playbackIntentRef.current = { activeSlug, online };
-  }, [activeSlug, online]);
-
-  useEffect(() => {
-    const plan = consumerPlan({
-      consumers,
-      consumedProducers,
-      activeSlug,
-      online,
-      producerId,
-      incomingProducerId,
-    });
-    for (const slug of plan.close) {
-      // Only telling the server can fail, and a socket that is already gone is the usual reason.
-      void stopConsuming(slug).catch(() => {});
-    }
-
-    const attach = (requestedSlug: string, track: MediaStreamTrack) => {
-      if (
-        !mayAttachConsumerTrack({
-          requestedSlug,
-          ...playbackIntentRef.current,
-          trackEnded: track.readyState === 'ended',
-        })
-      ) {
-        return;
-      }
-      const element = audio.current;
-      if (!element) {
-        return;
-      }
-      element.srcObject = new MediaStream([track]);
-      void element
-        .play()
-        .catch((cause) => logError('media: could not start audio playback', cause));
-    };
-
-    const report = (requestedSlug: string, cause: unknown) => {
-      // Swallowed silently, a failed consume left the screen claiming it was waiting.
-      if (
-        playbackIntentRef.current.activeSlug === requestedSlug &&
-        playbackIntentRef.current.online &&
-        !isSuperseded(cause)
-      ) {
-        logError('media: could not listen', cause);
-      }
-    };
-
-    const swap = plan.swap;
-    if (swap) {
-      void swapConsumer(swap.slug, swap.outgoing)
-        .then((track) => attach(swap.slug, track))
-        .catch((cause) => report(swap.slug, cause));
-      return;
-    }
-
-    if (!plan.consume) {
-      return;
-    }
-
-    const requestedSlug = plan.consume;
-    void startConsuming(requestedSlug)
-      .then((track) => attach(requestedSlug, track))
-      .catch((cause) => report(requestedSlug, cause));
-  }, [
-    consumers,
-    consumedProducers,
-    activeSlug,
-    online,
+  useChannelAudio({
+    audio,
+    media,
+    slug: channel.slug,
+    // A hold keeps the request, so a returned producer is consumed without another press.
+    wanted: hasRequestedAudio(resolvedPlayback),
+    online: live && linkConnected,
     producerId,
     incomingProducerId,
-    startConsuming,
-    stopConsuming,
-    swapConsumer,
-  ]);
-
-  // The media session outlives this page, so without this the channel keeps playing into it and
-  // its guest keeps being counted. Through a ref, so a replaced socket does not run it early.
-  const stopConsumingRef = useRef(stopConsuming);
-  stopConsumingRef.current = stopConsuming;
-  useEffect(
-    () => () => {
-      void stopConsumingRef.current(channel.slug).catch(() => {});
-    },
-    [channel.slug],
-  );
+  });
 
   const note =
     socketError ??
@@ -351,7 +265,15 @@ export function ListenerRoom({
       <main className="mx-auto flex w-full max-w-shell grow shrink-0 flex-col items-center justify-center gap-y-6 px-8 pt-6 pb-3.5 text-center lg:gap-y-8 lg:px-10 lg:pt-10">
         <LiveBadge live={badgeHasLiveDot(badgeInput)} label={badgeLabel(badgeInput)} />
 
-        <h1 className={cn(TITLE)}>{channel.name}</h1>
+        <div className="flex max-w-full flex-col items-center gap-2.5">
+          <h1 className={cn(TITLE)}>{channel.name}</h1>
+          {channel.kind === 'ai_voice' ? (
+            <div className="flex flex-col items-center gap-1.75">
+              <AiVoiceChip />
+              <p className="text-note text-muted-foreground">{AI_VOICE_NOTE}</p>
+            </div>
+          ) : null}
+        </div>
 
         {/* A listener can start only while a Producer is available. The padding is the
             ripple's room: it peaks at 1.35 of a 180px target, so anything less lets the
@@ -361,7 +283,7 @@ export function ListenerRoom({
             icon={<PlayIcon state={actionState} />}
             label={playTargetLabel(actionState)}
             iconOnly
-            rings={showListenRings(actionState === 'playing', muted)}
+            rings={showListenRings(actionState === 'playing', muted, voice)}
             muted={actionState === 'playing' && muted === true}
             className={cn(actionState === 'holding' && 'disabled:opacity-100')}
             disabled={actionState === 'unavailable' || actionState === 'holding'}
@@ -370,7 +292,7 @@ export function ListenerRoom({
                 startListening();
                 return;
               }
-              if (actionState === 'playing') {
+              if (actionState === 'playing' || actionState === 'waiting') {
                 pauseListening();
               }
             }}
@@ -415,6 +337,8 @@ export function ListenerRoom({
         <div className="flex min-h-13 w-full max-w-105 items-center">
           {hasRequestedAudio(resolvedPlayback) ? (
             <ReportSheet
+              kind={channel.kind}
+              voice={voice}
               muted={muted}
               live={live}
               sent={channelReports.sent}
@@ -435,7 +359,7 @@ function PlayIcon({ state }: { state: ReturnType<typeof listenActionState> }) {
   if (state === 'playing') {
     return <Pause className="fill-current" />;
   }
-  if (state === 'holding') {
+  if (state === 'holding' || state === 'waiting') {
     return <Loader2 className="animate-spin motion-reduce:animate-none" />;
   }
   return <Play className="fill-current" />;

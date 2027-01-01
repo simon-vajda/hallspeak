@@ -1,9 +1,12 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import {
+  AiKeyCheck,
   AiSettings,
-  AiTextKeyCheck,
   AiTextLanguages,
+  AiVoiceLanguages,
+  AiVoicePresets,
   SaveAiTextKeyBody,
+  SaveAiVoiceKeyBody,
 } from '../schemas/ai-settings';
 import { ChangePasswordBody } from '../schemas/auth';
 import {
@@ -179,7 +182,7 @@ export const adminGetAiSettings = createRoute({
   method: 'get',
   path: '/admin/ai-settings',
   tags: TAGS,
-  summary: 'The AI provider and whether a key is saved — never the key',
+  summary: 'Each AI feature, its provider and whether a key is saved — never the key',
   responses: guarded({ 200: json(AiSettings, 'OK') }),
 });
 
@@ -205,7 +208,7 @@ export const adminCheckAiTextKey = createRoute({
   path: '/admin/ai-settings/ai-text/check',
   tags: TAGS,
   summary: 'Ask the provider whether it accepts the saved key',
-  responses: guarded({ 200: json(AiTextKeyCheck, 'OK'), 409: problem('No key is saved') }),
+  responses: guarded({ 200: json(AiKeyCheck, 'OK'), 409: problem('No key is saved') }),
 });
 
 export const adminListAiTextLanguages = createRoute({
@@ -215,6 +218,51 @@ export const adminListAiTextLanguages = createRoute({
   summary: 'The language codes the provider can translate into',
   responses: guarded({
     200: json(AiTextLanguages, 'OK'),
+    409: problem('No key is saved'),
+    502: problem('The provider did not answer or rejected the key'),
+  }),
+});
+
+export const adminSaveAiVoiceKey = createRoute({
+  method: 'put',
+  path: '/admin/ai-settings/ai-voice',
+  tags: TAGS,
+  summary: 'Choose the AI voice provider and save its key',
+  request: { body: body(SaveAiVoiceKeyBody) },
+  responses: guarded({ 200: json(AiSettings, 'Saved'), 400: problem('Invalid body') }),
+});
+
+export const adminRemoveAiVoiceKey = createRoute({
+  method: 'delete',
+  path: '/admin/ai-settings/ai-voice',
+  tags: TAGS,
+  summary: 'Remove the AI voice key',
+  responses: guarded({ 200: json(AiSettings, 'Removed') }),
+});
+
+export const adminCheckAiVoiceKey = createRoute({
+  method: 'post',
+  path: '/admin/ai-settings/ai-voice/check',
+  tags: TAGS,
+  summary: 'Ask the provider whether it accepts the saved key',
+  responses: guarded({ 200: json(AiKeyCheck, 'OK'), 409: problem('No key is saved') }),
+});
+
+export const adminListAiVoiceLanguages = createRoute({
+  method: 'get',
+  path: '/admin/ai-settings/ai-voice/languages',
+  tags: TAGS,
+  summary: 'The language codes an AI voice can speak',
+  responses: guarded({ 200: json(AiVoiceLanguages, 'OK') }),
+});
+
+export const adminListAiVoicePresets = createRoute({
+  method: 'get',
+  path: '/admin/ai-settings/ai-voice/voices',
+  tags: TAGS,
+  summary: 'The preset voices a channel can use, as the provider describes them',
+  responses: guarded({
+    200: json(AiVoicePresets, 'OK'),
     409: problem('No key is saved'),
     502: problem('The provider did not answer or rejected the key'),
   }),

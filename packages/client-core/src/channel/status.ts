@@ -1,3 +1,5 @@
+import type { GuestVoiceState } from '@hallspeak/contract/socket';
+
 /** Socket-authoritative broadcast status for one channel. `null` means mute is not known yet. */
 export interface ChannelStatus {
   online: boolean;
@@ -11,6 +13,8 @@ export interface ChannelStatus {
   /** Set only while a replacement interpreter is transmitting beside the current one. */
   incomingProducerId: string | null;
   reason?: 'ended' | 'dropped';
+  /** Only on an AI voice channel, and only once this connection has been told. */
+  voice?: GuestVoiceState;
 }
 
 export interface ChannelStatusEntry extends ChannelStatus {
@@ -59,6 +63,7 @@ export interface ChannelStatusSnapshot {
   producerId: string | null;
   incomingProducerId: string | null;
   reason?: 'ended' | 'dropped';
+  voice?: GuestVoiceState;
 }
 
 function normalizeStatus(status: ChannelStatusSnapshot): ChannelStatus {
@@ -68,6 +73,7 @@ function normalizeStatus(status: ChannelStatusSnapshot): ChannelStatus {
     producerId: status.producerId,
     incomingProducerId: status.incomingProducerId,
     ...(status.reason === undefined ? {} : { reason: status.reason }),
+    ...(status.voice === undefined ? {} : { voice: status.voice }),
   };
 }
 
@@ -86,7 +92,7 @@ export function resetStatusOrdering(state: ChannelStatusState): ChannelStatusSta
     connectionRevision: state.connectionRevision + 1,
     channels: Object.fromEntries(
       Object.entries(state.channels).map(([slug, status]) => {
-        const { reason: _, ...current } = status;
+        const { reason: _reason, voice: _voice, ...current } = status;
         return [slug, { ...current, ...channelStatusFromHttp(status.online), revision: 0 }];
       }),
     ),

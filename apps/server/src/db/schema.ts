@@ -39,6 +39,16 @@ export const channels = sqliteTable(
     // added SQLite column, so `deleteChannel` clears the channels that used the source.
     aiTextSourceId: integer('ai_text_source_id').references((): AnySQLiteColumn => channels.id),
     aiTextLanguage: text('ai_text_language'),
+    // Immutable after creation, like `slug`: guests and printed signs rely on it.
+    kind: text('kind', { enum: ['interpreted', 'ai_voice'] })
+      .notNull()
+      .default('interpreted'),
+    // Set on AI voice channels only. The source is null after its channel was deleted, and a
+    // null name means the voice imitates whoever speaks on the source.
+    voiceSourceId: integer('voice_source_id').references((): AnySQLiteColumn => channels.id),
+    voiceLanguage: text('voice_language'),
+    voiceName: text('voice_name'),
+    voiceMuted: integer('voice_muted', { mode: 'boolean' }).notNull().default(false),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
   },

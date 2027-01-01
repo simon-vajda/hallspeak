@@ -1,4 +1,9 @@
-import type { HandoverHolder, HandoverRole, HandoverState } from '@hallspeak/contract/socket';
+import type {
+  HandoverHolder,
+  HandoverRole,
+  HandoverState,
+  VoiceState,
+} from '@hallspeak/contract/socket';
 
 export type SocketStatus = 'idle' | 'connecting' | 'connected' | 'lost' | 'error';
 
@@ -85,4 +90,13 @@ export function anchorHandover(state: HandoverState, now: number): AnchoredHando
     expiresAt: state.remainingMs === null ? null : now + state.remainingMs,
     onAirStartedAt: state.onAirMs === null ? null : now - state.onAirMs,
   };
+}
+
+/** An AI voice's state for its control page, with its start on this client's clock. */
+export interface AnchoredVoice extends Omit<VoiceState, 'onAirMs'> {
+  onAirStartedAt: number | null;
+}
+
+export function anchorVoice({ onAirMs, ...state }: VoiceState, now: number): AnchoredVoice {
+  return { ...state, onAirStartedAt: onAirMs === null ? null : now - onAirMs };
 }

@@ -4,13 +4,13 @@ import { Mic } from 'lucide-react';
 import { useLayoutEffect } from 'react';
 import { AppHeader } from '@/components/app-header';
 import { ConnectionLine } from '@/components/connection-line';
+import { GuestAccessLine } from '@/components/guest-access-line';
 import { BroadcastFailureAlert } from '@/components/speaker/broadcast-failure-alert';
-import { GuestAccessLine } from '@/components/speaker/guest-access-line';
 import { HandoverAlert } from '@/components/speaker/handover-alert';
 import { HandoverCountdown, useHandoverRemaining } from '@/components/speaker/handover-countdown';
 import { InputLevelPanel } from '@/components/speaker/input-level-panel';
 import { MicPanel } from '@/components/speaker/mic-panel';
-import { StudioTitle } from '@/components/speaker/studio-title';
+import { StudioTitle } from '@/components/studio-title';
 import { Button } from '@/components/ui/button';
 import { VersionFooter } from '@/components/version-footer';
 import type { AudioPreferences } from '@/lib/audio/preferences';
@@ -23,7 +23,8 @@ import {
   preflightActionLabel,
   preflightAlert,
 } from '@/lib/handover-copy';
-import { type GuestAccess, type PreflightAction, studioBadge } from './speaker-studio-state';
+import type { GuestAccess } from '@/lib/studio-access';
+import { type PreflightAction, studioBadge } from './speaker-studio-state';
 
 type PublicChannel = components['schemas']['PublicChannel'];
 

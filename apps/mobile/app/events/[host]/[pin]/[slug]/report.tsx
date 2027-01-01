@@ -1,7 +1,9 @@
 import { type ReportCategory, reportLabel, reportsFor } from '@hallspeak/client-core/channel';
+import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { channelQueryOptions } from '@/api/queries';
 import { ActionButton } from '@/components/action-button';
 import { Icon } from '@/components/icon';
 import { SheetChrome } from '@/components/sheet-chrome';
@@ -12,13 +14,11 @@ import {
   DONE_LABEL,
   hasOpenReport,
   IDLE_SEND,
-  INTERPRETER_LABEL,
   IS_IT_FIXED_TITLE,
   isBusy,
   pendingCategory,
-  REPORT_FOOTER,
   RESOLUTION_LABEL,
-  RESOLVED_CONFIRMATION_BODY,
+  reportCopy,
   reportRows,
   reportSheetTitle,
   resolveRefusal,
@@ -38,18 +38,28 @@ export default function ReportSheet() {
   const colors = useColors();
   const router = useRouter();
   const params = useLocalSearchParams<{ host: string; pin: string; slug: string }>();
-  const slug = readChannelParams(params.host, params.pin, params.slug)?.slug ?? '';
+  const route = readChannelParams(params.host, params.pin, params.slug);
+  const slug = route?.slug ?? '';
+  // Read from the cache the Channel screen filled, never fetched for this sheet.
+  const { data: view } = useQuery({
+    ...channelQueryOptions(route?.host ?? '', route?.pin ?? '', slug),
+    enabled: false,
+  });
+  const kind = view?.channel.kind;
+  const copy = reportCopy(kind);
   const { channelStatuses, audio, reports } = useEventSocket();
   const [send, setSend] = useState<SendState>(IDLE_SEND);
 
   const status = channelStatuses[slug];
   const channelReports = reportsFor(reports.byChannel, slug);
-  // The interpreter's mute is genuinely unknown until the socket reports it, and is never
+  // The voice's mute is genuinely unknown until the socket reports it, and is never
   // rendered as unmuted; the level is the phone's own, which is the only one there now is.
   const check = selfCheck({
     volume: audio.volume,
     muted: status?.muted ?? null,
     live: status?.online ?? false,
+    kind,
+    voice: status?.voice ?? null,
   });
   const open = hasOpenReport(send, channelReports.open);
 
@@ -95,7 +105,7 @@ export default function ReportSheet() {
             {isSend ? `Sent — “${reportLabel(send.category)}”.` : `Sent — “${RESOLUTION_LABEL}”.`}
           </Text>
           <Text style={[type.note, styles.centred, { color: colors.mutedForeground }]}>
-            {isSend ? SENT_CONFIRMATION_BODY : RESOLVED_CONFIRMATION_BODY}
+            {isSend ? SENT_CONFIRMATION_BODY : copy.resolved}
           </Text>
           <ActionButton
             label={DONE_LABEL}
@@ -118,9 +128,9 @@ export default function ReportSheet() {
           mono
         />
         <SheetCardRow
-          label={INTERPRETER_LABEL}
-          value={check.interpreterLabel}
-          warn={check.interpreterWarn}
+          label={check.voiceOf}
+          value={check.voiceLabel}
+          warn={check.voiceWarn}
           divided
         />
       </SheetCard>
@@ -167,7 +177,7 @@ export default function ReportSheet() {
         </SheetOptions>
       </View>
 
-      <Text style={[type.note, { color: colors.mutedForeground }]}>{REPORT_FOOTER}</Text>
+      <Text style={[type.note, { color: colors.mutedForeground }]}>{copy.anonymous}</Text>
     </SheetChrome>
   );
 }

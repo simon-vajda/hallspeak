@@ -1,8 +1,9 @@
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
 import { app } from './app';
+import { startAiSettings } from './core/ai-settings';
 import { startAiText, stopAiText } from './core/ai-text';
-import { startAiSettings } from './core/ai-text/settings';
+import { startAiVoices, stopAiVoices } from './core/ai-voice';
 import { credentialsPath, isConfigured, startAuth, sweepExpired } from './core/auth';
 import { getChannelById } from './core/channels.service';
 import { startMedia, stopMedia } from './core/media';
@@ -37,6 +38,12 @@ log.info(
     : 'No admin account yet — the setup wizard is open to whoever reaches it first',
 );
 startAiSettings(join(env.DATA_DIR, 'ai.json'));
+if (env.AI_VOICE_TEST_ENDPOINT) {
+  logger('ai-voice').warn(
+    { endpoint: env.AI_VOICE_TEST_ENDPOINT },
+    'AI_VOICE_TEST_ENDPOINT is set: AI voices go to a stand-in, never to the real provider',
+  );
+}
 // Reaching the server directly over plain HTTP gives a working listener page, a studio
 // that cannot open a microphone, and a sign-in that fails silently because the Secure
 // cookie is discarded — with no error anywhere.
@@ -68,6 +75,7 @@ await startMedia({
 });
 
 startAiText(db);
+startAiVoices(db);
 
 const server = serve({ fetch: app.fetch, hostname: env.HOST, port: env.PORT }, (info) => {
   log.info(
@@ -109,8 +117,9 @@ function shutdown(signal: NodeJS.Signals): void {
   }, SHUTDOWN_TIMEOUT_MS);
   force.unref();
 
-  // Before the media its streams read from: a stream left open is charged for.
+  // Before the media their streams read from: a stream left open is charged for.
   stopAiText();
+  stopAiVoices();
 
   // Rooms and workers first: the worker subprocesses outlive this process if nothing
   // closes them, and there is no later point on this path that could.

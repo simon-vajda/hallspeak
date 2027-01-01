@@ -28,6 +28,7 @@ class FakeConsumer extends EventEmitter {
   closed = false;
   /** Consumers are created paused, per the join-artefact discipline in the facade. */
   paused = true;
+  readonly appData = {};
   readonly observer = new EventEmitter();
   constructor(
     readonly id: string,

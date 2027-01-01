@@ -106,6 +106,7 @@ const authOf = (sessionId: string): SocketAuth => ({
   eventId,
   pin: '111111',
   speakerChannelId: channelId,
+  controlChannelId: null,
   studioSession: sessionId,
 });
 
@@ -235,6 +236,7 @@ describe('requesting a handover', () => {
       eventId,
       pin: '111111',
       speakerChannelId: null,
+      controlChannelId: null,
       studioSession: null,
     };
 

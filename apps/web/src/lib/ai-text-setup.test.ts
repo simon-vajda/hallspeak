@@ -67,13 +67,13 @@ describe('a source and its channels', () => {
 });
 
 describe('aiTextAvailability', () => {
-  const ready = { hidden: false, hasKey: true, otherChannels: 1 };
+  const ready = { hidden: false, hasKey: true, sources: 1 };
 
-  it('needs a visible channel, a key and another channel', () => {
+  it('needs a visible channel, a key and a source', () => {
     expect(aiTextAvailability(ready)).toBe('ready');
     expect(aiTextAvailability({ ...ready, hidden: true, hasKey: false })).toBe('hidden');
-    expect(aiTextAvailability({ ...ready, hasKey: false, otherChannels: 0 })).toBe('no_key');
-    expect(aiTextAvailability({ ...ready, otherChannels: 0 })).toBe('no_source');
+    expect(aiTextAvailability({ ...ready, hasKey: false, sources: 0 })).toBe('no_key');
+    expect(aiTextAvailability({ ...ready, sources: 0 })).toBe('no_source');
   });
 
   it('does not take a missing answer for a missing key', () => {
@@ -83,7 +83,8 @@ describe('aiTextAvailability', () => {
 
 describe('hidingWarning', () => {
   it('counts the guests it affects', () => {
-    const onAir = (listeners: number) => hidingWarning({ state: 'on-air', listeners });
+    const onAir = (listeners: number) =>
+      hidingWarning({ state: 'on-air', listeners, muted: false, voiceProblem: null });
     expect(hidingWarning({ state: 'offline' })).toBeNull();
     expect(onAir(0)).toBeNull();
     expect(onAir(1)).toContain('for the guest listening now');

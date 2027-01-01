@@ -13,11 +13,11 @@ Keep these files current as decisions are made. A rule goes in the narrowest fil
 
 Hallspeak is a self-hosted, open-source simultaneous-interpretation platform for live in-person events; low audio latency is the core requirement. It targets one modest server run by a church or educational institution, a handful of concurrent events, and tens to low hundreds of listeners. Prefer simple operation over scale; horizontal scaling, multi-tenancy, sharding and cloud-managed dependencies are out of scope.
 
-There is one authenticated Admin. Events own Channels; an Event PIN grants listening, a per-Channel Speaker code grants broadcasting. Speakers and listeners have no accounts: possession of the link or code is the entire authorization. Preserve that property and question features that appear to need listener identity. `CONCEPTS.md` is the authoritative domain vocabulary.
+There is one authenticated Admin. Events own Channels; an Event PIN grants listening, a per-Channel Speaker code grants broadcasting, or on an AI voice channel control of the voice. Speakers and listeners have no accounts: possession of the link or code is the entire authorization. Preserve that property and question features that appear to need listener identity. `CONCEPTS.md` is the authoritative domain vocabulary.
 
 ## Status
 
-Implemented: workspace, contract, API, SQLite persistence, validated Socket.IO transport, authenticated admin, design-complete web screens, end-to-end mediasoup audio, and a working Expo listener (`apps/mobile`) with lock-screen media controls, built on EAS and submitted to TestFlight and Play's closed track when a mobile release is published. Two interpreters sharing a channel swap through a negotiated handover, not a takeover. The event page prints a poster, a sign and cards as PDFs made in the browser.
+Implemented: workspace, contract, API, SQLite persistence, validated Socket.IO transport, authenticated admin, design-complete web screens, end-to-end mediasoup audio, and a working Expo listener (`apps/mobile`) with lock-screen media controls, built on EAS and submitted to TestFlight and Play's closed track when a mobile release is published. Two interpreters sharing a channel swap through a negotiated handover, not a takeover. A channel can instead be an AI voice, which translates another channel through Gemini and has a control page in place of a studio. The event page prints a poster, a sign and cards as PDFs made in the browser.
 
 Not built: the **mobile speaker studio** — the next mobile work. Deferred with reasons: moving `apps/mobile/src/media/{transport,device,diagnostics}.ts` into `packages/client-core` (wait for a second mediasoup shell to shape the seam); an app-drawn output device list (neither platform offers one); replacing the web silent-WAV carrier; app icon, splash and store metadata; releasing to the App Store or Play production, which stays a manual step in each store console.
 
@@ -25,7 +25,7 @@ Deferred from the rename to Hallspeak: standing up `open.hallspeak.app` with its
 
 Non-blocking follow-ups: automated `/data` backup and a pre-flight "someone is waiting" signal. That signal needs channel-room membership and a new concept — do not relax the meaning of `Listening`, because a guest waiting on an offline Channel allocates nothing server-side.
 
-Settings storage: mobile appearance is device-local (see mobile file); the wording of venue prints and whether the AI text panel and its original text are shown are browser-local (see web file); provider keys are server-wide in `DATA_DIR/ai.json` (see server file); an event's AI text context and a channel's Hidden and AI text setup are columns. Record further decisions here.
+Settings storage: mobile appearance is device-local (see mobile file); the wording of venue prints and whether the AI text panel, its original text and the words of an AI voice are shown are browser-local (see web file); provider keys are server-wide in `DATA_DIR/ai.json` (see server file); an event's AI text context and a channel's kind, Hidden, AI text setup, AI voice setup and the operator's mute of an AI voice are columns. Record further decisions here.
 
 ## Layout
 
@@ -91,6 +91,8 @@ Applies to the server and both clients.
 - Listener history: `channel:listener-history` (server) carries `{ slug, points: [{ count, ageMs }] }`, oldest first, to the claim holder only. It is a snapshot, never a delta — sent once when a studio gains or rebinds the claim, and extended from `channel:listeners` after that. `LISTENER_HISTORY_WINDOW_MS` in `packages/contract` is the one window both sides prune to.
 - Studio settings: `studio:settings` (server) tells every studio on a channel whether it is Hidden and which AI text it has, on connect and on every change. Neither fact ever appears in a public HTTP response.
 - AI text: `ai-text:panel` (client, acked, strict `{ on }`) says whether the studio shows its panel; it is sent on going on air, on every reconnect and on each switch, because the server forgets it with the socket. `ai-text:status` and `ai-text:text` (server) go to the claim holder only. A text message appends the newly final words and replaces the tail that may still change; a new `stream` number starts a new line.
+- AI voice channels: a control page connects with the handshake of a studio but is none — it holds no claim, and every verb of a studio is refused to it. `voice:state` (server) carries the whole state of the voice to every control page, `voice:text` its words, and `voice:mute` (client, acked) works from any of them. `channel:listeners`, its history and `channel:reports` go to every control page rather than to a claim holder.
+- Guests learn an AI voice's `kind` from HTTP and an optional `voice: 'starting' | 'interrupted' | null` from `channel:status` and the join ack: never the cause, and never that nobody is listening. A page shows `starting` only to a guest who asked for audio, because it would otherwise announce the first listener. A missing `kind` means interpreted, which is how older apps and servers keep working: extend these messages, never change what a field means.
 - Durations on the wire (`remainingMs`, `ageMs`, `onAirMs`) are anchored at receipt.
 
 ## Media recovery
@@ -108,8 +110,9 @@ Applies to the server and both clients.
 - **Listening** means a guest holding an open, locally unpaused consumer on the channel's producer — not a page being open. Counts appear only on the speaker studio and admin event detail; **no guest surface carries a count**.
 - **No copy may claim anybody is hearing audio unless a producer exists.** Web enforces it in `broadcastState`, `listenActionState`, `statusNote`; mobile in `channel-copy.ts`, `report-rows.ts`, `server-check.ts`. All carry tests enumerating their strings against a forbidden-claim list — keep them when editing. No guest surface may state how long a channel has been on air.
 - An unknown reading is not a negative one: withhold rather than relabel (`docs/solutions/conventions/an-unknown-reading-is-not-a-negative-one.md`).
-- A disabled event, a disabled channel, a hidden channel and a nonexistent PIN are indistinguishable to guests (`docs/solutions/conventions/identical-404s-for-disabled-and-nonexistent-resources.md`).
-- AI text is an aid for the interpreter: no guest surface carries it, its failures never touch audio, and its words are neither stored nor logged at any level.
+- No guest surface names an interpreter on an AI voice channel, and every one marks it as an AI voice. The shared words are in `packages/client-core/src/channel/ai-voice.ts`.
+- A disabled event, a disabled channel, a hidden channel and a nonexistent PIN are indistinguishable to guests. The one exception answers the current control code of a disabled AI voice channel (`docs/solutions/conventions/identical-404s-for-disabled-and-nonexistent-resources.md`).
+- AI text is an aid for the interpreter and no guest surface carries it. A failure of AI text or of an AI voice never touches the audio of another channel, and the words of either are neither stored nor logged at any level.
 - A slot whose content toggles holds its size in every state, so a state change is a data change, not a re-layout.
 - Listener broadcast badge reads `On air · muted` for a muted producer on web and mobile (shared `badgeLabel`); the studio's mute control and the report self-check keep `Muted`.
 - Guest channel screens share one full-width `Report a problem` pill (`MessageCircleWarning`) at the thumb line, shown per `hasRequestedAudio` of reconciled intent, including startup and the temporary hold.

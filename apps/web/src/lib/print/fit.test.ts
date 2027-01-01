@@ -16,12 +16,15 @@ const TEXTS = originalTexts({
     name,
     enabled: true,
     hidden: false,
+    kind: 'interpreted' as const,
   })),
 });
 
 function pageOf(template: (typeof PRINT_TEMPLATES)[number], changes: Partial<PrintTexts> = {}) {
   return fitPage(template, { ...TEXTS, ...changes }, 'listen.example.org', METRICS);
 }
+
+const named = (...names: string[]) => names.map((name) => ({ name, aiVoice: false }));
 
 const words = (count: number) => Array.from({ length: count }, (_, i) => `word${i}`).join(' ');
 
@@ -44,7 +47,9 @@ describe('fitPage', () => {
     const headline = 'Listen\nin English';
 
     expect(pageOf('poster', { headline }).texts.headline?.size).toBe(104);
-    expect(pageOf('poster', { headline, languages: ['English'] }).texts.headline?.size).toBe(128);
+    expect(pageOf('poster', { headline, languages: named('English') }).texts.headline?.size).toBe(
+      128,
+    );
     expect(pageOf('poster', { headline, languages: [] }).texts.headline?.size).toBe(104);
   });
 
@@ -56,7 +61,7 @@ describe('fitPage', () => {
     ).toEqual(['English', 'Deutsch', 'Español']);
     expect(pageOf('poster').texts.subheading?.icon).toBeNull();
 
-    const single = pageOf('poster', { languages: [' English ', ''] });
+    const single = pageOf('poster', { languages: named(' English ', '') });
     expect(single.languages).toBeNull();
     expect(single.texts.subheading?.icon).not.toBeNull();
 
@@ -130,7 +135,7 @@ describe('fitPage', () => {
   });
 
   it('ends a list with too many languages in an ellipsis and names the last one kept', () => {
-    const languages = Array.from({ length: 60 }, (_, i) => `Language ${i}`);
+    const languages = named(...Array.from({ length: 60 }, (_, i) => `Language ${i}`));
     const page = pageOf('cards', { languages });
     const names = page.languages?.rows.flat().map(({ name }) => name) ?? [];
 
@@ -140,7 +145,7 @@ describe('fitPage', () => {
   });
 
   it('shortens a single language name wider than the page', () => {
-    const page = pageOf('cards', { languages: ['English', 'n'.repeat(120)] });
+    const page = pageOf('cards', { languages: named('English', 'n'.repeat(120)) });
 
     expect(page.languages?.shortened).toBe(true);
     expect(page.languages?.stopsAt).toBeNull();
@@ -148,22 +153,67 @@ describe('fitPage', () => {
   });
 
   it('reports characters the fonts lack, on the field that has them', () => {
-    const page = pageOf('poster', { headline: 'استمع', languages: ['English', 'عربي'] });
+    const page = pageOf('poster', { headline: 'استمع', languages: named('English', 'عربي') });
 
     expect(page.missing.headline).toContain('س');
     expect(page.missing.languages).toContain('ع');
     expect(page.missing.subheading).toBeUndefined();
   });
 
+  describe('the mark of an AI voice', () => {
+    const languages = [...named('English'), { name: 'German', aiVoice: true }];
+    const chips = (page: FittedPage) => page.languages?.rows.flat() ?? [];
+
+    it('stands after an AI voice and nothing else, inside its chip', () => {
+      const [english, german] = chips(pageOf('poster', { languages, aiMark: ' MI-hang ' }));
+
+      expect(english?.mark).toBeNull();
+      expect(german?.mark?.text).toBe('MI-hang');
+      const end = (german?.mark?.left ?? 0) + 'MI-hang'.length * 0.5 * (german?.mark?.size ?? 0);
+      expect(end).toBeLessThan(german?.width ?? 0);
+    });
+
+    it('is printed in English while its field is empty', () => {
+      expect(chips(pageOf('sign', { languages, aiMark: ' \n' }))[1]?.mark?.text).toBe('AI voice');
+    });
+
+    it('is cut when it is too long, and leaves the name before it', () => {
+      const page = pageOf('cards', { languages, aiMark: 'm'.repeat(200) });
+      const german = chips(page)[1];
+
+      expect(german?.name).toBe('German');
+      expect(german?.mark?.text).toMatch(/^m+…$/);
+      expect(page.languages).toMatchObject({ markShortened: true, shortened: false });
+      expect(countCuts(page)).toBe(1);
+    });
+
+    it('stays when the name before it is too long', () => {
+      const page = pageOf('cards', {
+        languages: [...named('English'), { name: 'n'.repeat(120), aiVoice: true }],
+      });
+
+      expect(chips(page)[1]).toMatchObject({ mark: { text: 'AI voice' } });
+      expect(page.languages).toMatchObject({ markShortened: false, shortened: true });
+    });
+
+    it('reports characters the fonts lack on its own field', () => {
+      const page = pageOf('poster', { languages, aiMark: 'صوت' });
+      expect(page.missing.aiMark).toContain('ص');
+      expect(page.missing.languages).toBeUndefined();
+    });
+  });
+
   it.each(PRINT_TEMPLATES)('keeps every stack of the %s inside its height', (template) => {
     const long = Object.fromEntries(
       Object.entries(TEXTS).map(([field, value]) => [
         field,
-        Array.isArray(value) ? Array.from({ length: 40 }, (_, i) => `Language ${i}`) : words(300),
+        Array.isArray(value)
+          ? named(...Array.from({ length: 40 }, (_, i) => `Language ${i}`))
+          : words(300),
       ]),
     ) as PrintTexts;
 
-    for (const changes of [{}, long, { ...long, languages: ['English'] }]) {
+    for (const changes of [{}, long, { ...long, languages: named('English') }]) {
       const page = pageOf(template, changes);
       for (const stack of STACKS[template]) {
         expect(stackHeight(page, stack)).toBeLessThanOrEqual(stack.available);

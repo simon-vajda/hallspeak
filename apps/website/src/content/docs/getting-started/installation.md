@@ -23,7 +23,7 @@ Save `.env.example` as `.env` next to `compose.yaml` and set:
   from. Without it, every visitor shares one sign-in throttle bucket. It is rarely the
   address you expect: see [`TRUSTED_PROXY_IPS`](/getting-started/hosting/#trusted_proxy_ips).
 - **`HALLSPEAK_DATA_DIR`** (optional) — the host directory holding all of your state.
-  Defaults to `./data` beside `compose.yaml`. If you use [AI text](/getting-started/ai-text/),
+  Defaults to `./data` beside `compose.yaml`. If you use [AI text](/getting-started/ai-text/) or [AI voice](/getting-started/ai-voice/),
   it also holds that service's key in readable form, so treat a copy of it as a secret.
 
 Every other setting, with its default and what it does, is documented in `.env.example`.

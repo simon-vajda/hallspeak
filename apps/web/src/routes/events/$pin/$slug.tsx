@@ -7,6 +7,7 @@ import { ChannelRouteError } from '@/components/guest/channel-route-error';
 import { GuestMessage } from '@/components/guest/guest-message';
 import { ListenerChannel } from '@/components/guest/listener-channel';
 import { SpeakerChannel } from '@/components/speaker/speaker-channel';
+import { VoiceChannel } from '@/components/voice/voice-channel';
 import { loadPublicChannelRoute } from '@/lib/public-channel-route';
 import { publicChannelQueryOptions } from '@/lib/public-queries';
 import { useDocumentTitle } from '@/lib/use-document-title';
@@ -46,7 +47,11 @@ function ChannelPage() {
     if (speakerCode === undefined) {
       throw new Error('Speaker response did not have a speaker code.');
     }
-    return <SpeakerChannel view={view} speakerCode={speakerCode} />;
+    return view.channel.kind === 'ai_voice' ? (
+      <VoiceChannel view={view} speakerCode={speakerCode} />
+    ) : (
+      <SpeakerChannel view={view} speakerCode={speakerCode} />
+    );
   }
 
   return <ListenerChannel key={view.channel.slug} view={view} />;

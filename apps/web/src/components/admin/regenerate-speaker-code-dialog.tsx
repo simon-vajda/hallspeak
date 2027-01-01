@@ -22,7 +22,8 @@ export function RegenerateSpeakerCodeDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const warning = channelLiveWarning({ enabled: channel.enabled, broadcast });
+  const warning = channelLiveWarning({ ...channel, broadcast });
+  const voice = channel.kind === 'ai_voice';
   const queryClient = useQueryClient();
   const [failed, setFailed] = useState(false);
   const { mutate, isPending } = $api.useMutation(
@@ -44,7 +45,7 @@ export function RegenerateSpeakerCodeDialog({
       onOpenChange={onOpenChange}
       tone="default"
       icon={<RefreshCw className="size-5" />}
-      title={`New speaker code for ${channel.name}?`}
+      title={`New ${voice ? 'control' : 'speaker'} code for ${channel.name}?`}
       confirmLabel="Generate new code"
       cancelLabel="Keep this code"
       pending={isPending}
@@ -54,11 +55,18 @@ export function RegenerateSpeakerCodeDialog({
       onConfirm={() => mutate({ params: { path: { id: channel.id } } })}
     >
       <p>
-        The speaker link you have already shared stops working immediately. Send the new one to
-        whoever interprets this channel.
+        The {voice ? 'control' : 'speaker'} link you have already shared stops working immediately.
+        Send the new one to whoever {voice ? 'watches over this voice' : 'interprets this channel'}.
       </p>
       <p>Listeners are unaffected — their link does not carry the code.</p>
-      {warning && <LiveWarning>{warning} They stay on air until they reload.</LiveWarning>}
+      {voice ? (
+        <p>
+          {broadcast.state === 'on-air' && 'The voice stays on air. '}
+          Pages opened with the old link lose control of it straight away.
+        </p>
+      ) : (
+        warning && <LiveWarning>{warning} They stay on air until they reload.</LiveWarning>
+      )}
     </ConfirmDialog>
   );
 }

@@ -72,8 +72,7 @@ function EventPage() {
 
       {/* Bottomed on a phone, where the design puts it; under the left column from `lg`. */}
       <p className="mt-auto pt-10 text-note text-muted-foreground lg:max-w-95">
-        Channels turn on when their interpreter connects. Leave this page open — it updates on its
-        own.
+        Channels turn on when their broadcast starts. Leave this page open — it updates on its own.
       </p>
     </GuestShell>
   );

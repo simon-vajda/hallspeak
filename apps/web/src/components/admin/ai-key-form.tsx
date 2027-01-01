@@ -1,23 +1,27 @@
 import { apiProblemCode } from '@hallspeak/client-core/query-retry';
-import type { components } from '@hallspeak/contract/openapi';
-import { useQueryClient } from '@tanstack/react-query';
-import { Info } from 'lucide-react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useId, useState } from 'react';
-import { $api } from '@/api/client';
-import { Callout } from '@/components/admin/callout';
+import { AiKeyHeading } from '@/components/admin/ai-key-heading';
+import { AiKeyNote } from '@/components/admin/ai-key-note';
 import { MICRO_LABEL } from '@/components/micro-label';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { keySaveError, PROVIDER_NAMES, storeAiSettings } from '@/lib/ai-settings';
+import {
+  AI_FEATURES,
+  type AiFeature,
+  keySaveError,
+  saveAiKey,
+  storeAiSettings,
+} from '@/lib/ai-settings';
 
 /** Unmounting it is what clears the typed key, after a save as after a change of mind. */
 export function AiKeyForm({
-  provider,
+  feature,
   replacing,
   onDone,
 }: {
-  provider: components['schemas']['AiTextProviderId'];
+  feature: AiFeature;
   replacing: boolean;
   onDone: () => void;
 }) {
@@ -25,32 +29,35 @@ export function AiKeyForm({
   const noteId = useId();
   const queryClient = useQueryClient();
   const [apiKey, setApiKey] = useState('');
-  const save = $api.useMutation('put', '/admin/ai-settings/ai-text', {
+  const save = useMutation({
+    mutationFn: () => saveAiKey(feature, apiKey),
     onSuccess: (settings) => {
       storeAiSettings(queryClient, settings);
       onDone();
     },
   });
-  const name = PROVIDER_NAMES[provider];
+  const { provider, keys } = AI_FEATURES[feature];
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    save.mutate({ body: { provider, apiKey } });
+    save.mutate();
   };
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-3.5">
       <Field className="gap-1.5">
-        <FieldLabel htmlFor={id} className={MICRO_LABEL}>
-          API key
-        </FieldLabel>
+        <AiKeyHeading feature={feature}>
+          <FieldLabel htmlFor={id} className={MICRO_LABEL}>
+            {provider} API key
+          </FieldLabel>
+        </AiKeyHeading>
         <Input
           id={id}
           type="password"
           autoComplete="off"
           value={apiKey}
           onChange={(event) => setApiKey(event.target.value)}
-          placeholder={replacing ? 'Paste the new key' : `Paste the key from your ${name} account`}
+          placeholder={replacing ? 'Paste the new key' : `Paste the key from ${keys.label}`}
           aria-describedby={noteId}
           aria-invalid={save.isError || undefined}
           autoFocus={replacing}
@@ -64,12 +71,7 @@ export function AiKeyForm({
         {save.isError && <FieldError>{keySaveError(apiProblemCode(save.error))}</FieldError>}
       </Field>
 
-      {!replacing && (
-        <Callout icon={<Info aria-hidden />}>
-          With a key saved, this server sends {name} the audio of source channels and the context
-          text of their events.
-        </Callout>
-      )}
+      <AiKeyNote feature={feature} />
 
       <div className="flex flex-wrap gap-2.5">
         {replacing && (

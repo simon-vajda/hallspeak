@@ -20,6 +20,7 @@ import {
   MediaReset,
   MediaRestartIcePayload,
   MediaRestartIceResponse,
+  VoiceMutePayload,
 } from './socket';
 
 const opaque = { codecs: [{ mimeType: 'audio/opus', channels: 1 }], headerExtensions: [] };
@@ -316,6 +317,29 @@ describe('listener history schema', () => {
       ChannelListenerHistory.safeParse({ slug: 'english', points: [{ count: 1, ageMs: -1 }] })
         .success,
     ).toBe(false);
+  });
+});
+
+describe('AI voice schemas', () => {
+  const broadcast = { online: true, muted: false, producerId: 'p1', incomingProducerId: null };
+
+  it('leaves the voice out of a status that has none', () => {
+    expect(ChannelStatus.parse({ slug: 'english', ...broadcast })).toEqual({
+      slug: 'english',
+      ...broadcast,
+    });
+    expect(ChannelStatus.parse({ slug: 'english', ...broadcast, voice: null }).voice).toBeNull();
+  });
+
+  it('has no word for a voice nobody listens to in a status', () => {
+    for (const voice of ['ready', 'waiting', 'speaking', 'needs_admin']) {
+      expect(ChannelStatus.safeParse({ slug: 'english', ...broadcast, voice }).success).toBe(false);
+    }
+  });
+
+  it('lets a control page name nothing but the mute', () => {
+    expect(VoiceMutePayload.parse({ muted: true })).toEqual({ muted: true });
+    expect(VoiceMutePayload.safeParse({ muted: true, slug: 'english' }).success).toBe(false);
   });
 });
 

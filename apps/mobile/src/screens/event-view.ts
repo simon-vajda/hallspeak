@@ -74,7 +74,7 @@ export const BAD_ROUTE_MESSAGE: EventErrorMessage = {
   body: 'Check the link, or scan the code at your venue again.',
 };
 
-export const EVENT_REFRESH_NOTE = 'Channels turn on when their interpreter connects.';
+export const EVENT_REFRESH_NOTE = 'Channels turn on when their broadcast starts.';
 
 export const NO_CHANNELS_TITLE = 'No channels yet';
 export const NO_CHANNELS_BODY =

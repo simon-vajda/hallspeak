@@ -10,6 +10,7 @@ import {
   updateEvent,
 } from '../../../core/events.service';
 import { revokeEvent } from '../../../core/media';
+import { notifications } from '../../../core/notifications';
 import { db } from '../../../db';
 import { isUniqueViolation } from '../../../db/errors';
 import type { EventRow } from '../../../db/schema';
@@ -100,7 +101,9 @@ export const adminEventRoutes = new OpenAPIHono({ defaultHook })
     }
 
     try {
-      return c.json(toAdminChannel(createChannel(db, id, c.req.valid('json'))), 201);
+      const created = createChannel(db, id, c.req.valid('json'));
+      notifications.publish({ type: 'channels-changed', eventId: id });
+      return c.json(toAdminChannel(created), 201);
     } catch (err) {
       if (err instanceof AppError) {
         return c.json({ code: err.code, message: err.message }, 400);

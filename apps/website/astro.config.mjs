@@ -45,6 +45,7 @@ export default defineConfig({
             'getting-started/installation',
             'getting-started/hosting',
             'getting-started/ai-text',
+            'getting-started/ai-voice',
             'getting-started/upgrading-and-troubleshooting',
           ],
         },

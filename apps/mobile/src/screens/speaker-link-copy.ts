@@ -14,12 +14,12 @@ export type SpeakerLinkCopy = {
  */
 export function speakerLinkCopy(host: string): SpeakerLinkCopy {
   return {
-    title: 'Speaker link',
-    body: `This app is for listening. The speaker studio opens in your browser, at ${host}.`,
+    title: 'Link for the event team',
+    body: `This app is for listening. The speaker studio or control page behind this link opens in your browser, at ${host}.`,
     openAction: 'Open in browser',
     listenAction: 'Listen to this channel',
-    openFailed: 'The browser didn’t open. Open the speaker link in a browser yourself.',
-    refusedTitle: 'Speaker link',
+    openFailed: 'The browser didn’t open. Open the link in a browser yourself.',
+    refusedTitle: 'Link for the event team',
     refusedBody: 'This link can’t be opened. Ask the event organiser for a new one.',
   };
 }

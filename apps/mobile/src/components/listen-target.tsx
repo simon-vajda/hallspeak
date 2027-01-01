@@ -33,6 +33,7 @@ export function ListenTarget({
   label,
   active = false,
   loading = false,
+  waiting = false,
   rings = false,
   muted = false,
   disabled = false,
@@ -43,6 +44,8 @@ export function ListenTarget({
   /** Swaps the glyph to the stop shape, the way the web target does while it is playing. */
   active?: boolean;
   loading?: boolean;
+  /** Shows the spinner of `loading` while the press still works, so the wait can be ended. */
+  waiting?: boolean;
   rings?: boolean;
   /** A muted producer lets existing rings settle; other stops remain immediate. */
   muted?: boolean;
@@ -89,7 +92,7 @@ export function ListenTarget({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
-        accessibilityState={{ disabled: disabled || loading, busy: loading || busy }}
+        accessibilityState={{ disabled: disabled || loading, busy: loading || waiting || busy }}
         disabled={disabled || loading}
         onPress={onPress}
         style={({ pressed }) => [
@@ -102,7 +105,7 @@ export function ListenTarget({
           },
         ]}
       >
-        {loading ? (
+        {loading || waiting ? (
           <ActivityIndicator size="large" color={colors.primaryForeground} />
         ) : (
           <Icon

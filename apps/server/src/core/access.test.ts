@@ -78,7 +78,13 @@ describe('authorizeHandshake', () => {
 
     expect(result).toEqual({
       ok: true,
-      data: { eventId: expect.any(Number), pin, speakerChannelId: null, studioSession: null },
+      data: {
+        eventId: expect.any(Number),
+        pin,
+        speakerChannelId: null,
+        controlChannelId: null,
+        studioSession: null,
+      },
     });
   });
 
@@ -185,7 +191,11 @@ describe('authorizeHandshake', () => {
 
     expect(result).toMatchObject({
       ok: true,
-      data: { speakerChannelId: english.id, studioSession: 'socket-1-studio' },
+      data: {
+        speakerChannelId: english.id,
+        controlChannelId: null,
+        studioSession: 'socket-1-studio',
+      },
     });
   });
 

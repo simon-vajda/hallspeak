@@ -1,4 +1,5 @@
 import type { ReportCategory } from '@hallspeak/contract/socket';
+import type { VoiceFacts } from './listen-state';
 import { REPORT_CATEGORIES, reportAgeLabel } from './reports';
 
 /** The same two minutes the server enforces, so the two never disagree visibly. */
@@ -77,10 +78,12 @@ function rowNote({
 export interface SelfCheck {
   volumeLabel: string;
   volumeWarn: boolean;
-  interpreterLabel: string;
-  /** Null when the mute state is unknown; the label is an em dash and never `Not muted`. */
-  interpreterKnown: boolean;
-  interpreterWarn: boolean;
+  /** Whose voice the second row is about. */
+  voiceOf: 'The interpreter' | 'The AI voice';
+  voiceLabel: string;
+  /** False when the mute state is unknown; the label is an em dash and never `Not muted`. */
+  voiceKnown: boolean;
+  voiceWarn: boolean;
 }
 
 /**
@@ -92,7 +95,9 @@ export function selfCheck({
   volume,
   muted,
   live,
-}: {
+  kind,
+  voice,
+}: VoiceFacts & {
   /** Omitted by web, which has no system-volume reading. */
   volume?: number;
   muted: boolean | null;
@@ -101,22 +106,36 @@ export function selfCheck({
   const volumeLabel = volume === undefined ? '—' : `${Math.round(volume)}%`;
   const volumeWarn = volume !== undefined && volume < LOW_VOLUME;
 
-  // Nobody broadcasting outranks any mute state: there is no interpreter to be muted.
+  const voiceOf = kind === 'ai_voice' ? 'The AI voice' : 'The interpreter';
+
+  // Nobody broadcasting outranks any mute state: there is no voice to be muted.
   if (!live) {
     return {
       volumeLabel,
       volumeWarn,
-      interpreterLabel: 'Not broadcasting',
-      interpreterKnown: true,
-      interpreterWarn: true,
+      voiceOf,
+      voiceLabel: 'Not broadcasting',
+      voiceKnown: true,
+      voiceWarn: true,
+    };
+  }
+  if (kind === 'ai_voice' && voice === 'interrupted' && muted !== true) {
+    return {
+      volumeLabel,
+      volumeWarn,
+      voiceOf,
+      voiceLabel: 'Interrupted',
+      voiceKnown: true,
+      voiceWarn: true,
     };
   }
 
   return {
     volumeLabel,
     volumeWarn,
-    interpreterLabel: muted === null ? '—' : muted ? 'Muted' : 'Not muted',
-    interpreterKnown: muted !== null,
-    interpreterWarn: muted === true,
+    voiceOf,
+    voiceLabel: muted === null ? '—' : muted ? 'Muted' : 'Not muted',
+    voiceKnown: muted !== null,
+    voiceWarn: muted === true,
   };
 }

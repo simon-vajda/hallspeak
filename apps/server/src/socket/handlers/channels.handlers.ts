@@ -1,9 +1,9 @@
 import { findChannelForSession, type SocketAuth } from '../../core/access';
 import { findOpenChannelBySlug } from '../../core/channels.service';
-import { type ChannelBroadcastStatus, channelStatus } from '../../core/media';
 import type { Db } from '../../db/client';
 import { AppError } from '../../lib/problem';
 import { channelRoom } from '../lib/rooms';
+import { type GuestStatus, guestStatus } from '../lib/status';
 
 /** The subset of Socket this module needs; a real Socket satisfies it. */
 export interface RoomSocket {
@@ -20,14 +20,14 @@ export function joinChannel(
   socket: RoomSocket,
   auth: SocketAuth,
   slug: string,
-): ChannelBroadcastStatus {
+): GuestStatus {
   const channel = findChannelForSession(db, auth, slug);
   if (!channel) {
     throw new AppError('not_found', `No channel "${slug}" on this event.`);
   }
 
   socket.join(channelRoom(channel.id));
-  return channelStatus(auth.eventId, channel.id);
+  return guestStatus(auth.eventId, channel.id);
 }
 
 /**

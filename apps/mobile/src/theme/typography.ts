@@ -39,6 +39,7 @@ export type TypeStep =
   | 'note'
   | 'meta'
   | 'label'
+  | 'chip'
   | 'prompt'
   | 'wordmark'
   | 'option'
@@ -92,6 +93,8 @@ export const type: Record<TypeStep, Step> = {
   meta: { fontSize: 12, lineHeight: 16.8, fontWeight: '500' },
   // Always uppercase at the call site.
   label: { fontSize: 12, lineHeight: 14.4, letterSpacing: 0.96, fontWeight: '600' },
+  // A mark beside a name, in sentence case and so without the label's tracking.
+  chip: { fontSize: 12, lineHeight: 14.4, fontWeight: '600' },
 
   // `title`'s size at the design's own tracking for a sentence rather than a name: the
   // scanner asks a question over the camera, and the tighter figure closes the words up.

@@ -165,6 +165,9 @@ importers:
       hono:
         specifier: 5.0.6
         version: 5.0.6
+      libopus-wasm:
+        specifier: 0.5.2
+        version: 0.5.2
       mediasoup:
         specifier: 3.40.0
         version: 3.40.0
@@ -418,9 +421,15 @@ importers:
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
+      '@types/ws':
+        specifier: 8.18.1
+        version: 8.18.1
       typescript:
         specifier: 7.0.2
         version: 7.0.2
+      ws:
+        specifier: 8.23.4
+        version: 8.23.4
 
   tools/openapi-codegen:
     dependencies:
@@ -7124,6 +7133,10 @@ packages:
   leven@3.1.0:
     resolution: {integrity: sha512-qsda+H8jTaUaN/x5vzW2rzc+8Rw4TAQ/4KjB46IwK5VH+IlVeeeje/EoZRpiXvIqjFgK84QffqPztGI3VBLG1A==}
     engines: {node: '>=6'}
+
+  libopus-wasm@0.5.2:
+    resolution: {integrity: sha512-RpUCKvSxtWzS3Pd+OUC+f2CzFO0ZtOZe1zCxPfWQZcezlIratXhB3ubF2l0/cEEqLLB/IecyJ1jgQoNoDuqR6g==}
+    engines: {node: '>=22'}
 
   lighthouse-logger@1.4.2:
     resolution: {integrity: sha512-gPWxznF6TKmUHrOQjlVo2UbaL2EJ71mb2CCeRs/2qBpi4L/g4LUVc9+3lKQ6DTUZwJswfM7ainGrLO1+fOqa2g==}
@@ -17748,6 +17761,8 @@ snapshots:
   lan-network@0.2.1: {}
 
   leven@3.1.0: {}
+
+  libopus-wasm@0.5.2: {}
 
   lighthouse-logger@1.4.2:
     dependencies:

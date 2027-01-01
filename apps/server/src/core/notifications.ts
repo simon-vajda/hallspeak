@@ -48,6 +48,21 @@ export type Notification =
       slug: string;
       count: number;
     }
+  /** Somebody started or stopped receiving an AI voice, on its page or listening in. */
+  | { type: 'voice-demand-changed'; eventId: number; channelId: number }
+  | {
+      /**
+       * What control pages or guests are told about an AI voice has changed. The subscriber
+       * asks for the status, because the two see different parts of it.
+       */
+      type: 'voice-changed';
+      eventId: number;
+      channelId: number;
+      /** Whether guests see a difference too. */
+      forGuests: boolean;
+    }
+  /** Words of a running AI voice; a new `stream` number starts a new line. */
+  | { type: 'voice-words'; eventId: number; channelId: number; update: AiTextUpdate }
   | {
       type: 'reports-changed';
       eventId: number;
@@ -89,6 +104,7 @@ export type Notification =
       eventId: number;
     }
   | { type: 'ai-text-key-changed' }
+  | { type: 'ai-voice-key-changed' }
   | { type: 'ai-text-status'; channelId: number; socketId: string; status: AiTextStatus }
   | { type: 'ai-text-update'; channelId: number; socketId: string; update: AiTextUpdate }
   | { type: 'peer-evicted'; socketId: string; reason: EvictionReason }

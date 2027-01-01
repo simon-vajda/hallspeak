@@ -5,6 +5,7 @@ import {
   type ListenIntentState,
   listenActionState,
   reconcileListenIntent,
+  type VoiceFacts,
 } from '@hallspeak/client-core/channel';
 import {
   consumerPlan,
@@ -58,16 +59,18 @@ function sameIntent(a: ListenIntentState, b: ListenIntentState): boolean {
  * remote track plays as soon as it is added to the peer connection, so the consumer is the
  * whole handle and `consumerPlan` deciding what to open and close is the whole control.
  */
-export function useListener(input: {
-  slug: string;
-  live: boolean;
-  muted: boolean | null;
-  /** Producer this listener should be receiving; null until a status names one. */
-  producerId: string | null;
-  /** Set only while a replacement interpreter is transmitting beside the current one. */
-  incomingProducerId: string | null;
-  closeReason?: 'ended' | 'dropped';
-}): ListenerView {
+export function useListener(
+  input: VoiceFacts & {
+    slug: string;
+    live: boolean;
+    muted: boolean | null;
+    /** Producer this listener should be receiving; null until a status names one. */
+    producerId: string | null;
+    /** Set only while a replacement interpreter is transmitting beside the current one. */
+    incomingProducerId: string | null;
+    closeReason?: 'ended' | 'dropped';
+  },
+): ListenerView {
   const { status, hasConnected, media } = useEventSocket();
   const [playback, setPlayback] = useState<ListenIntentState>({
     intent: 'idle',
@@ -225,9 +228,11 @@ export function useListener(input: {
     [input.slug],
   );
 
+  const listening = hasRequestedAudio(resolved);
+  const voiceFacts = { kind: input.kind, voice: input.voice, muted: input.muted, live };
   const actionState = listenActionState({
     ...resolved,
-    live,
+    ...voiceFacts,
     isPlaying,
     linkConnected,
     now,
@@ -255,25 +260,25 @@ export function useListener(input: {
   }, []);
 
   const stop = useCallback(() => {
-    setPausedByGuest(true);
+    setPausedByGuest(live);
     setPlayback((current) =>
       current.intent === 'idle' ? current : { intent: 'idle', holdDeadline: null },
     );
-  }, []);
+  }, [live]);
 
   const holding = resolved.intent === 'holding';
 
   return {
     actionState,
     isPlaying,
-    listening: hasRequestedAudio(resolved),
+    listening,
     paused: pausedByGuest && live,
     holding,
     linkConnected,
     link,
     linkLabel: linkLabel(link),
     filledBars: filledBars(link),
-    hasLiveDot: badgeHasLiveDot({ live, muted: input.muted, holding, linkConnected }),
+    hasLiveDot: badgeHasLiveDot({ ...voiceFacts, requested: listening, holding, linkConnected }),
     restartRecommended: media.restartRecommended,
     start,
     stop,

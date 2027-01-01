@@ -49,15 +49,28 @@ beforeEach(async () => {
   const other = createEvent(db, { name: 'Conference', enabled: true });
   createChannel(db, other.id, { slug: 'french', name: 'French', enabled: true });
   foreignSlug = 'french';
-  foreignAuth = { eventId: other.id, pin: other.pin, speakerChannelId: null, studioSession: null };
+  foreignAuth = {
+    eventId: other.id,
+    pin: other.pin,
+    speakerChannelId: null,
+    controlChannelId: null,
+    studioSession: null,
+  };
 
   speaker = {
     eventId,
     pin: event.pin,
     speakerChannelId: englishId,
+    controlChannelId: null,
     studioSession: 'studio-english',
   };
-  listener = { eventId, pin: event.pin, speakerChannelId: null, studioSession: null };
+  listener = {
+    eventId,
+    pin: event.pin,
+    speakerChannelId: null,
+    controlChannelId: null,
+    studioSession: null,
+  };
 });
 
 afterEach(async () => {
@@ -371,6 +384,7 @@ describe('producer control is scoped to the claim', () => {
       eventId,
       pin: speaker.pin,
       speakerChannelId: spanishId,
+      controlChannelId: null,
       studioSession: 'studio-spanish',
     };
     const { producerId } = await goLive();
@@ -506,6 +520,7 @@ describe('a second studio on the same speaker code', () => {
     eventId,
     pin: speaker.pin,
     speakerChannelId: englishId,
+    controlChannelId: null,
     studioSession: 'studio-english-second',
   });
 

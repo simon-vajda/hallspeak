@@ -6,7 +6,8 @@
 import type { ChannelStatusEntry } from '@hallspeak/client-core/channel';
 import { isAudioConnected, type LinkState, type MediaHealth } from '@hallspeak/client-core/media';
 import type { AnchoredHandover } from '@hallspeak/client-core/socket';
-import { SocketError, type StudioSettings } from '@hallspeak/contract/socket';
+import { SocketError } from '@hallspeak/contract/socket';
+import type { GuestAccess, StudioBadge } from '@/lib/studio-access';
 
 /**
  * `live` is derived from a producer existing, never set optimistically on the click. It says
@@ -52,22 +53,6 @@ export function broadcastState(input: BroadcastInput): BroadcastState {
 
 export function isBroadcasting(state: BroadcastState): boolean {
   return state === 'live';
-}
-
-/** What a studio may show about guests: a hidden channel has none, and unheard is not hidden. */
-export type GuestAccess = 'open' | 'hidden' | 'unknown';
-
-export function guestAccess(settings: StudioSettings | null): GuestAccess {
-  if (settings === null) {
-    return 'unknown';
-  }
-  return settings.hidden ? 'hidden' : 'open';
-}
-
-export interface StudioBadge {
-  label: string;
-  live: boolean;
-  showDot: boolean;
 }
 
 const BADGE_LABEL: Record<BroadcastState, string> = {

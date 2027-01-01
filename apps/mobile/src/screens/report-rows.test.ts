@@ -86,14 +86,12 @@ describe('check first', () => {
   it('shows an unknown interpreter as unknown rather than as not muted', () => {
     const unknown = selfCheck({ volume: 80, muted: null, live: true });
 
-    expect(unknown.interpreterLabel).toBe('—');
-    expect(unknown.interpreterKnown).toBe(false);
+    expect(unknown.voiceLabel).toBe('—');
+    expect(unknown.voiceKnown).toBe(false);
   });
 
   it('lets nobody-broadcasting outrank any mute state', () => {
-    expect(selfCheck({ volume: 80, muted: null, live: false }).interpreterLabel).toBe(
-      'Not broadcasting',
-    );
+    expect(selfCheck({ volume: 80, muted: null, live: false }).voiceLabel).toBe('Not broadcasting');
   });
 });
 

@@ -103,6 +103,26 @@ describe('systemControls', () => {
     expect(controls.playing).toBe(false);
   });
 
+  it('keeps offering Pause while an AI voice is silent and its consumer is open', () => {
+    const waiting = { listening: true, paused: false, actionState: 'waiting', ...NAMES } as const;
+
+    expect(systemControls({ ...waiting, isPlaying: true }).playing).toBe(true);
+    expect(systemControls({ ...waiting, isPlaying: false }).playing).toBe(false);
+  });
+
+  it('marks an AI voice in the title', () => {
+    expect(
+      systemControls({
+        listening: true,
+        paused: false,
+        actionState: 'playing',
+        isPlaying: true,
+        kind: 'ai_voice',
+        ...NAMES,
+      }).nowPlaying,
+    ).toEqual({ title: 'Magyar · AI voice', artist: 'Sunday service' });
+  });
+
   it('carries the channel as the title and the event beneath it, in every state it shows', () => {
     for (const actionState of ['unavailable', 'ready', 'playing', 'holding'] as const) {
       for (const isPlaying of [true, false]) {

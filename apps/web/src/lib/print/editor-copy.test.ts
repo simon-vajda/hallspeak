@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { addressHint, cutNote, fieldWarnings, languagesHint } from './editor-copy';
+import { addressHint, cutNote, fieldWarnings, languagesHint, markWarning } from './editor-copy';
 import type { FittedPage, FittedText } from './fit';
 
 const EMPTY: FittedPage = { texts: {}, languages: null, missing: {} };
 
-const LANGUAGES = { size: 20, height: 30, gap: 0, rows: [], stopsAt: null, shortened: false };
+const LANGUAGES = {
+  size: 20,
+  height: 30,
+  gap: 0,
+  rows: [],
+  stopsAt: null,
+  shortened: false,
+  markShortened: false,
+};
 
 function stoppingAt(stopsAt: string | null): FittedPage {
   return { ...EMPTY, texts: { headline: { stopsAt } as FittedText } };
@@ -41,6 +49,12 @@ describe('fieldWarnings', () => {
     ).toEqual(['A name is too long for this template and ends in “…”.']);
   });
 
+  it('says that the mark was cut on its own field only', () => {
+    const page = { ...EMPTY, languages: { ...LANGUAGES, markShortened: true } };
+    expect(fieldWarnings('aiMark', page)).toHaveLength(1);
+    expect(fieldWarnings('languages', page)).toEqual([]);
+  });
+
   it('names the characters that cannot be printed, up to a point', () => {
     expect(fieldWarnings('headline', { ...EMPTY, missing: { headline: ['ع', 'ر'] } })).toEqual([
       'These characters cannot be printed: ع ر',
@@ -60,8 +74,22 @@ describe('hints', () => {
   });
 
   it('speaks up only for exactly one printed language', () => {
-    expect(languagesHint(['English', ' '])).toContain('One language');
+    const named = (...names: string[]) => names.map((name) => ({ name, aiVoice: false }));
+    expect(languagesHint(named('English', ' '))).toContain('One language');
     expect(languagesHint([])).toBeNull();
-    expect(languagesHint(['English', 'Deutsch'])).toBeNull();
+    expect(languagesHint(named('English', 'Deutsch'))).toBeNull();
+  });
+
+  it('explains the mark of an AI voice, and asks for it in words where none is printed', () => {
+    const german = { name: 'German', aiVoice: true };
+    expect(languagesHint([german, { name: 'English', aiVoice: false }])).toContain(
+      'keeps its mark',
+    );
+    expect(languagesHint([german])).toContain('say in the line under it');
+  });
+
+  it('says what an empty mark prints', () => {
+    expect(markWarning(' ')).toContain('“AI voice” is printed');
+    expect(markWarning('MI-hang')).toBeNull();
   });
 });

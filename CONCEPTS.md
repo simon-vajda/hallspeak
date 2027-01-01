@@ -12,7 +12,7 @@ An Event owns one or more Channels and is deleted with them. A PIN belongs to th
 A single occasion being interpreted — one service, one conference session, one talk. An Event is what a guest joins; it carries a name, an optional description, and the Channels a guest chooses between.
 
 ### Channel
-One interpretation stream within an Event, in practice one target language. A Channel has exactly one Speaker at a time and any number of Listeners.
+One interpretation stream within an Event, in practice one target language. A Channel has any number of Listeners and one Speaker at a time, unless it is an **AI voice channel**, which has none. Which of the two it is never changes.
 
 A Channel's slug is fixed at creation and unique only within its Event. It is deliberately not derived from the editable display name: the slug appears in every printed QR code, so renaming a Channel must not move it.
 
@@ -27,15 +27,27 @@ A Channel that is open to its Speaker but that guests are never told about. To a
 Hidden is independent of **Enabled**: an Enabled, Hidden Channel can be Live, while a disabled one is closed to its Speaker too. Its usual purpose is to carry the original speech as a **Source channel**.
 
 ### Source channel
-The Channel whose audio another Channel's **AI text** is made from. It is a role rather than a kind: any Channel can be the source for others in its **Event**, including one that is itself an interpretation, and it may be **Hidden** or public.
+The Channel whose audio another Channel's **AI text** or **AI voice** is made from. It is a role rather than a kind: any Channel can be the source for others in its **Event**, including one that is itself an interpretation, and it may be **Hidden** or public. The exception is an **AI voice channel**, which has a Source channel of its own and cannot be one.
 
 ### AI text
 The original words of a **Source channel** and their machine translation, shown in the speaker studio of a Channel set up for it. It is an aid for the interpreter and never reaches a guest.
 
 It is produced only while the Source channel is **Live** and not **Muted** and at least one studio is showing it, because the provider charges for time rather than for words. A short interruption of the source does not end it: production goes on for up to ten seconds in case the source comes back. Nothing keeps it: the text exists only on the studio page that received it.
 
+### AI voice channel
+A Channel that a machine speaks on: an outside service translates its **Source channel** and says it in another language, for languages nobody can interpret. Every guest surface and print marks it as an AI voice.
+
+It has no Speaker, no Broadcast claim and no Handover. It goes **Live** and off air with its Source channel, without a deliberate act, and nobody can end it by itself; an operator can only mute it, and that mute lasts until somebody lifts it, across broadcasts and restarts.
+
+Live does not mean that anything is being translated. The service charges for time, so it runs only while somebody is **Listening** or listening in, and for twenty seconds after. A voice that is Live and has an audience but fails to speak is *interrupted*; guests are told that, and never why.
+
+### Control page
+The page that watches over an AI voice channel, opened with its Speaker code, which is then called a control code. It shows what the voice is doing, its audience, reports and words, mutes it, and can play it.
+
+Any number may be open, and all see and do the same, because there is no claim to hold. Playing the voice there is *listening in*: it makes the voice run, but it is not Listening and is never counted.
+
 ### Live
-Whether audio is actually being broadcast on a Channel. A Channel is Live for exactly as long as a Producer exists on it — from the deliberate "go live" act until that production ends. Muting does not end it: a muted Speaker is present and still holds the Channel.
+Whether audio is actually being broadcast on a Channel. A Channel is Live for exactly as long as a Producer exists on it — from the deliberate "go live" act until that production ends, or on an AI voice channel for as long as its Source channel is. Muting does not end it: a muted Speaker is present and still holds the Channel.
 
 Live is distinct from Enabled, which is an admin's decision that a Channel is open at all, and distinct from the Broadcast claim, which is taken by the same go-live act but outlives a momentary gap in the audio: a Channel is briefly not Live while its Speaker's connection is rebuilding, and the claim stays with them throughout. A Channel can therefore be Enabled, claimed by a Speaker, and still not Live.
 
@@ -92,7 +104,7 @@ categories and carrying nothing else — no text, no identity, no history the Sp
 to a person.
 
 Reports are counted, not delivered. The server holds a per-Channel tally over a rolling five-minute
-window and shows it to whoever holds the Broadcast claim, so an interpreter sees how many people
+window and shows it to whoever holds the Broadcast claim, or to every Control page of an AI voice channel, so an interpreter sees how many people
 are reporting each category and how recently, and nobody else sees it at all. A report ages out of
 the window on its own; the tally is a current problem rather than a session log, and it is process
 memory that no restart preserves.
@@ -172,7 +184,7 @@ The media state for one Event: a single router on one Worker, holding every prod
 A Room comes into being on the first go-live within its Event and on nothing else — not when the Event is enabled, and not when a Listener arms — and is destroyed once it has held no producers and no transports for a grace period. Its whole existence is in memory, so a restart simply removes it.
 
 ### Producer
-The server-side carrier of one Speaker's audio into a Room, brought into being by the deliberate go-live act and ending when that Speaker stops. A Channel has at most one Producer, and its existence is exactly what makes that Channel Live.
+The server-side carrier of one Speaker's audio into a Room, brought into being by the deliberate go-live act and ending when that Speaker stops. An AI voice channel's is made by the server itself. A Channel has at most one Producer, and its existence is exactly what makes that Channel Live.
 
 Pausing a Producer is what muting does: the audio stops without the broadcast ending, so the Channel stays Live throughout. Producing again on a Channel that already has one replaces it rather than adding a second — except during a Handover, where both exist for a moment so Listeners can cross over without a gap. A Producer's identifier is not a secret — every Listener who consumes that Channel is told it, and it is how they follow a replacement — so holding one grants nothing on its own.
 
@@ -184,4 +196,4 @@ A Consumer is created paused and begins only once the Listener confirms it is re
 ### Eviction
 Ending a session from the server's side, rather than waiting for the client to notice. It is what makes an admin's write true of what is audible and not only of what the API reports: disabling, deleting, or regenerating a code evicts whoever that write took access from.
 
-Eviction is scoped either to one peer, named by its connection, or to a whole Event. Revoking a Channel's Speaker code reaches every studio holding it, not only the one on air: a studio left in pre-flight holds the code that was just revoked. The second exists because a Listener who owns no media cannot be named individually — and that Listener is exactly who a regenerated PIN has to remove.
+Eviction is scoped either to one peer, named by its connection, or to a whole Event. Revoking a Channel's Speaker code reaches every studio holding it, not only the one on air: a studio left in pre-flight holds the code that was just revoked. On an AI voice channel it reaches the Control pages and leaves the audio alone. The second exists because a Listener who owns no media cannot be named individually — and that Listener is exactly who a regenerated PIN has to remove.

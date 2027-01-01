@@ -64,6 +64,9 @@ const BaseEnvSchema = z.object({
     .string()
     .default('stun:stun.l.google.com:19302')
     .transform((value) => value.trim() || undefined),
+
+  // Where AI voices are translated, for tests that stand in for the provider.
+  AI_VOICE_TEST_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
 });
 
 export const EnvSchema = BaseEnvSchema.refine(

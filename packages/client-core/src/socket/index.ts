@@ -2,7 +2,9 @@ export { createSocket, type SocketAuth, type SocketClient } from './client';
 export { socketMessage } from './message';
 export {
   type AnchoredHandover,
+  type AnchoredVoice,
   anchorHandover,
+  anchorVoice,
   initialSocketConnectionState,
   type SocketConnectionEvent,
   type SocketConnectionState,

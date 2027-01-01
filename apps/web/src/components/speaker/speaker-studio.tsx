@@ -22,10 +22,10 @@ import type { BroadcastFailure } from '@/lib/broadcast-failure-copy';
 import { logError } from '@/lib/log';
 import { isSuperseded } from '@/lib/media/superseded';
 import { useMedia } from '@/lib/media/use-media';
+import { guestAccess } from '@/lib/studio-access';
 import {
   type BroadcastEnd,
   broadcastState,
-  guestAccess,
   hasLostClaim,
   isClaimMoved,
   isHandedOver,

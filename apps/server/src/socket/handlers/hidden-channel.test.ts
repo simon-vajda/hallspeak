@@ -93,9 +93,25 @@ beforeEach(async () => {
   eventId = event.id;
   channelId = createChannel(db, eventId, { slug: SLUG, name: 'Original', enabled: true }).id;
   const english = createChannel(db, eventId, { slug: 'english', name: 'English', enabled: true });
-  listener = { eventId, pin: event.pin, speakerChannelId: null, studioSession: null };
-  speaker = { ...listener, speakerChannelId: channelId, studioSession: STUDIO };
-  otherSpeaker = { ...listener, speakerChannelId: english.id, studioSession: 'studio-english' };
+  listener = {
+    eventId,
+    pin: event.pin,
+    speakerChannelId: null,
+    controlChannelId: null,
+    studioSession: null,
+  };
+  speaker = {
+    ...listener,
+    speakerChannelId: channelId,
+    controlChannelId: null,
+    studioSession: STUDIO,
+  };
+  otherSpeaker = {
+    ...listener,
+    speakerChannelId: english.id,
+    controlChannelId: null,
+    studioSession: 'studio-english',
+  };
 });
 
 afterEach(async () => {

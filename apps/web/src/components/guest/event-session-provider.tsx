@@ -6,12 +6,7 @@ import {
   type GuestReports,
   initialGuestReports,
 } from '@hallspeak/client-core/channel';
-import {
-  type SocketAuth,
-  type SocketFactory,
-  type SocketStatus,
-  useSocket,
-} from '@hallspeak/client-core/socket';
+import { type SocketStatus, useSocket } from '@hallspeak/client-core/socket';
 import type { ReportCategory } from '@hallspeak/contract/socket';
 import {
   createContext,
@@ -23,7 +18,7 @@ import {
   useState,
 } from 'react';
 import { useMedia } from '@/lib/media/use-media';
-import { connectSocket } from '@/lib/socket';
+import { newConnection } from '@/lib/socket';
 
 type ReportOutcome = { ok: true } | { ok: false; message: string };
 
@@ -47,11 +42,6 @@ export interface EventSession {
 const EventSessionContext = createContext<EventSession | null>(null);
 
 const NO_CONNECTION: ReportOutcome = { ok: false, message: 'No connection.' };
-
-/** `useSocket` opens a new socket for a new factory identity, and clears what the old one held. */
-function newConnection(): SocketFactory {
-  return (auth: SocketAuth) => connectSocket(auth);
-}
 
 /**
  * One socket and one media session for as long as a guest stays in an event, so moving to

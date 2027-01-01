@@ -1,4 +1,4 @@
-import type { AiTextSetup as Setup } from '@hallspeak/contract/schemas';
+import type { AiTextSetup as Setup, AiVoiceInput as VoiceInput } from '@hallspeak/contract/schemas';
 import { and, asc, eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Db } from '../db/client';
@@ -7,19 +7,26 @@ import { AppError } from '../lib/problem';
 import { generateSpeakerCode } from './codes';
 
 export type AiTextSetup = z.infer<typeof Setup>;
+export type AiVoiceInput = z.infer<typeof VoiceInput>;
+export type AiVoiceSetup = Omit<AiVoiceInput, 'sourceChannelId'> & {
+  sourceChannelId: number | null;
+};
 
 export interface ChannelInput {
   slug: string;
   name: string;
   enabled?: boolean;
   hidden?: boolean;
+  kind?: ChannelRow['kind'];
   aiText?: AiTextSetup | null;
+  aiVoice?: AiVoiceInput;
 }
 export interface ChannelPatch {
   name?: string;
   enabled?: boolean;
   hidden?: boolean;
   aiText?: AiTextSetup | null;
+  aiVoice?: AiVoiceInput;
 }
 
 const NO_AI_TEXT = { aiTextSourceId: null, aiTextLanguage: null } as const;
@@ -28,6 +35,16 @@ export function aiTextSetup(row: ChannelRow): AiTextSetup | null {
   return row.aiTextSourceId === null || row.aiTextLanguage === null
     ? null
     : { sourceChannelId: row.aiTextSourceId, targetLanguage: row.aiTextLanguage };
+}
+
+export function aiVoiceSetup(row: ChannelRow): AiVoiceSetup | null {
+  return row.voiceLanguage === null
+    ? null
+    : {
+        sourceChannelId: row.voiceSourceId,
+        targetLanguage: row.voiceLanguage,
+        voice: row.voiceName,
+      };
 }
 
 // --- public lookups ---------------------------------------------------------
@@ -61,6 +78,15 @@ export function findOpenChannelBySlug(
     .get();
 }
 
+/** Disabled ones too, so what it finds must not reach a guest. */
+export function findChannelBySlug(db: Db, eventId: number, slug: string): ChannelRow | undefined {
+  return db
+    .select()
+    .from(channels)
+    .where(and(eq(channels.eventId, eventId), eq(channels.slug, slug)))
+    .get();
+}
+
 export function findEnabledChannelBySpeakerCode(db: Db, code: string): ChannelRow | undefined {
   return db
     .select()
@@ -84,6 +110,10 @@ export function listChannels(db: Db, eventId: number): ChannelRow[] {
     .all();
 }
 
+export function listAiVoiceChannels(db: Db): ChannelRow[] {
+  return db.select().from(channels).where(eq(channels.kind, 'ai_voice')).all();
+}
+
 // --- writes -----------------------------------------------------------------
 
 /**
@@ -92,9 +122,12 @@ export function listChannels(db: Db, eventId: number): ChannelRow[] {
  */
 function aiTextColumns(
   db: Db,
-  channel: { id?: number; eventId: number; hidden: boolean },
+  channel: { id?: number; eventId: number; hidden: boolean; kind: ChannelRow['kind'] },
   aiText: AiTextSetup | null | undefined,
 ) {
+  if (channel.kind === 'ai_voice' && aiText) {
+    throw new AppError('ai_text_on_ai_voice', 'An AI voice channel cannot have AI text.');
+  }
   if (channel.hidden) {
     if (aiText) {
       throw new AppError('ai_text_on_hidden', 'A hidden channel cannot have AI text.');
@@ -107,14 +140,52 @@ function aiTextColumns(
   if (aiText === null) {
     return NO_AI_TEXT;
   }
-  const source = getChannelById(db, aiText.sourceChannelId);
-  if (source?.eventId !== channel.eventId || source.id === channel.id) {
+  if (!isInterpretedSibling(db, channel, aiText.sourceChannelId)) {
     throw new AppError(
       'invalid_ai_text_source',
-      'The AI text source has to be another channel of the same event.',
+      'The AI text source has to be another interpreted channel of the same event.',
     );
   }
   return { aiTextSourceId: aiText.sourceChannelId, aiTextLanguage: aiText.targetLanguage };
+}
+
+function isInterpretedSibling(
+  db: Db,
+  channel: { id?: number; eventId: number },
+  sourceId: number,
+): boolean {
+  const source = getChannelById(db, sourceId);
+  return (
+    source?.eventId === channel.eventId && source.id !== channel.id && source.kind === 'interpreted'
+  );
+}
+
+/** The AI voice columns a write should set. */
+function aiVoiceColumns(
+  db: Db,
+  channel: { id?: number; eventId: number; kind: ChannelRow['kind'] },
+  aiVoice: AiVoiceInput | undefined,
+) {
+  if (!aiVoice) {
+    return {};
+  }
+  if (channel.kind === 'interpreted') {
+    throw new AppError(
+      'ai_voice_on_interpreted',
+      'An interpreted channel cannot have an AI voice.',
+    );
+  }
+  if (!isInterpretedSibling(db, channel, aiVoice.sourceChannelId)) {
+    throw new AppError(
+      'invalid_ai_voice_source',
+      'The AI voice source has to be another interpreted channel of the same event.',
+    );
+  }
+  return {
+    voiceSourceId: aiVoice.sourceChannelId,
+    voiceLanguage: aiVoice.targetLanguage,
+    voiceName: aiVoice.voice,
+  };
 }
 
 export function createChannel(
@@ -125,6 +196,10 @@ export function createChannel(
 ): ChannelRow {
   const now = Date.now();
   const hidden = input.hidden ?? false;
+  const kind = input.kind ?? 'interpreted';
+  if (kind === 'ai_voice' && !input.aiVoice) {
+    throw new AppError('ai_voice_setup_missing', 'An AI voice channel needs a source channel.');
+  }
   return db
     .insert(channels)
     .values({
@@ -134,7 +209,9 @@ export function createChannel(
       speakerCode: generate(),
       enabled: input.enabled ?? false,
       hidden,
-      ...aiTextColumns(db, { eventId, hidden }, input.aiText),
+      kind,
+      ...aiTextColumns(db, { eventId, hidden, kind }, input.aiText),
+      ...aiVoiceColumns(db, { eventId, kind }, input.aiVoice),
       createdAt: now,
       updatedAt: now,
     })
@@ -142,20 +219,38 @@ export function createChannel(
     .get();
 }
 
-/** No `slug` in ChannelPatch: it is immutable after creation. */
+/** No `slug` and no `kind` in ChannelPatch: both are immutable after creation. */
 export function updateChannel(db: Db, id: number, patch: ChannelPatch): ChannelRow | undefined {
   const current = getChannelById(db, id);
   if (!current) {
     return undefined;
   }
-  const { aiText, ...columns } = patch;
-  const channel = { id, eventId: current.eventId, hidden: patch.hidden ?? current.hidden };
+  const { aiText, aiVoice, ...columns } = patch;
+  const channel = {
+    id,
+    eventId: current.eventId,
+    kind: current.kind,
+    hidden: patch.hidden ?? current.hidden,
+  };
   return db
     .update(channels)
-    .set({ ...columns, ...aiTextColumns(db, channel, aiText), updatedAt: Date.now() })
+    .set({
+      ...columns,
+      ...aiTextColumns(db, channel, aiText),
+      ...aiVoiceColumns(db, channel, aiVoice),
+      updatedAt: Date.now(),
+    })
     .where(eq(channels.id, id))
     .returning()
     .get();
+}
+
+/** The operator's mute, which outlasts a broadcast and a restart. */
+export function setVoiceMuted(db: Db, id: number, muted: boolean): void {
+  db.update(channels)
+    .set({ voiceMuted: muted, updatedAt: Date.now() })
+    .where(and(eq(channels.id, id), eq(channels.kind, 'ai_voice')))
+    .run();
 }
 
 export function deleteChannel(db: Db, id: number): boolean {
@@ -163,6 +258,10 @@ export function deleteChannel(db: Db, id: number): boolean {
     tx.update(channels)
       .set({ ...NO_AI_TEXT, updatedAt: Date.now() })
       .where(eq(channels.aiTextSourceId, id))
+      .run();
+    tx.update(channels)
+      .set({ voiceSourceId: null, updatedAt: Date.now() })
+      .where(eq(channels.voiceSourceId, id))
       .run();
     return tx.delete(channels).where(eq(channels.id, id)).returning().all().length > 0;
   });

@@ -1,5 +1,5 @@
 import { View } from '@react-pdf/renderer';
-import { PrintedLine } from '@/components/print/fitted-text';
+import { PrintedLine, topOnBaseline } from '@/components/print/fitted-text';
 import { LanguagesIcon } from '@/components/print/languages-icon';
 import { CHIP, type FittedLanguages } from '@/lib/print/fit';
 import { PRINT_PALETTE } from '@/lib/print/palette';
@@ -45,7 +45,7 @@ export function LanguagesList({
               <LanguagesIcon size={CHIP.icon * fitted.size} />
             </View>
           ) : null}
-          {row.map(({ name, width }, chip) => (
+          {row.map(({ name, width, mark }, chip) => (
             <View
               // biome-ignore lint/suspicious/noArrayIndexKey: two languages may share a name
               key={chip}
@@ -58,7 +58,8 @@ export function LanguagesList({
             >
               <PrintedLine
                 top={CHIP.paddingY * fitted.size}
-                width={width}
+                width={mark ? mark.left - (CHIP.paddingX + CHIP.markGap) * fitted.size : width}
+                left={mark ? CHIP.paddingX * fitted.size : 0}
                 size={fitted.size}
                 weight={600}
                 tracking={CHIP.tracking}
@@ -67,6 +68,25 @@ export function LanguagesList({
               >
                 {name}
               </PrintedLine>
+              {mark ? (
+                <PrintedLine
+                  top={topOnBaseline(
+                    CHIP.paddingY * fitted.size,
+                    fitted.size,
+                    mark.size,
+                    CHIP.lineHeight,
+                  )}
+                  left={mark.left}
+                  width={width - mark.left}
+                  size={mark.size}
+                  weight={500}
+                  tracking={0}
+                  lineHeight={CHIP.lineHeight}
+                  color={PRINT_PALETTE.mutedInk}
+                >
+                  {mark.text}
+                </PrintedLine>
+              ) : null}
             </View>
           ))}
         </View>

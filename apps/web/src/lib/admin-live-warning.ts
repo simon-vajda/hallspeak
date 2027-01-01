@@ -1,3 +1,4 @@
+import type { components } from '@hallspeak/contract/openapi';
 import type { ChannelBroadcast } from '@/lib/format';
 import { plural } from '@/lib/format';
 
@@ -11,11 +12,18 @@ import { plural } from '@/lib/format';
 const CHANNEL_WARNING = 'An interpreter is on air on this channel right now.';
 
 export function channelLiveWarning(channel: {
+  kind: components['schemas']['AdminChannel']['kind'];
   enabled: boolean;
   broadcast: ChannelBroadcast;
 }): string | undefined {
   if (!channel.enabled || channel.broadcast.state !== 'on-air') {
     return undefined;
+  }
+  if (channel.kind === 'ai_voice') {
+    const { listeners } = channel.broadcast;
+    return listeners === 0
+      ? 'This AI voice is on air. Nobody is listening.'
+      : `This AI voice is on air, and ${plural(listeners, 'guest')} ${listeners === 1 ? 'is' : 'are'} listening.`;
   }
 
   return CHANNEL_WARNING;
@@ -35,6 +43,9 @@ export function eventLiveWarning(event: {
 
 /** The unknown case is its own sentence: it reports the gap, never a guess about the channel. */
 export const LIVENESS_UNKNOWN = 'Whether anyone is on air right now could not be checked.';
+
+/** The same gap about guests, for an AI voice, which is on air without anybody speaking. */
+export const LISTENING_UNKNOWN = 'Whether anyone is listening right now could not be checked.';
 
 export interface DisableNotice {
   tone: 'live' | 'unknown';
@@ -61,4 +72,24 @@ export function disableConfirmation(input: {
   }
 
   return null;
+}
+
+/** What the channel itself can no longer do. The channels made from it have their own line. */
+export function disablingEffect(channel: {
+  kind: components['schemas']['AdminChannel']['kind'];
+  hidden: boolean;
+  isVoiceSource: boolean;
+}): string {
+  if (channel.kind === 'ai_voice') {
+    const effect = channel.hidden
+      ? 'It stays off air until it is enabled again.'
+      : 'Everyone listening is disconnected and no one can rejoin until it is enabled again.';
+    return `${effect} To silence it for a while, mute it on the control page instead.`;
+  }
+  if (!channel.hidden) {
+    return 'Everyone listening is disconnected and no one can rejoin until it is enabled again.';
+  }
+  return channel.isVoiceSource
+    ? 'No one can broadcast on it while it is disabled. Everything returns when it is enabled again.'
+    : 'No one can broadcast on it while it is disabled. The audio of the other channels is not affected.';
 }

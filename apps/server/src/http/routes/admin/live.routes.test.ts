@@ -1,5 +1,5 @@
 import { AdminLiveEvent } from '@hallspeak/contract/schemas';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import {
   activeRooms,
@@ -36,7 +36,13 @@ afterEach(async () => {
 
 type LiveEvent = {
   eventId: number;
-  channels: { channelId: number; slug: string; online: boolean; listeners: number }[];
+  channels: {
+    channelId: number;
+    slug: string;
+    online: boolean;
+    listeners: number;
+    voiceProblem: string | null;
+  }[];
 };
 
 const live = async (): Promise<LiveEvent[]> => {
@@ -75,7 +81,16 @@ describe('GET /admin/live', () => {
     expect(await live()).toEqual([
       {
         eventId: EVENT,
-        channels: [{ channelId: ENGLISH, slug: 'english', online: true, listeners: 0 }],
+        channels: [
+          {
+            channelId: ENGLISH,
+            slug: 'english',
+            online: true,
+            muted: false,
+            listeners: 0,
+            voiceProblem: null,
+          },
+        ],
       },
     ]);
   });
@@ -91,8 +106,44 @@ describe('GET /admin/live', () => {
     expect(body).toHaveLength(1);
     expect(body[0]).toEqual({
       eventId: EVENT,
-      channels: [{ channelId: ENGLISH, slug: 'english', online: true, listeners: 2 }],
+      channels: [
+        {
+          channelId: ENGLISH,
+          slug: 'english',
+          online: true,
+          muted: false,
+          listeners: 2,
+          voiceProblem: null,
+        },
+      ],
     });
+  });
+
+  it('names what is wrong with an AI voice', async () => {
+    const { db } = await import('../../../db');
+    const { createEvent } = await import('../../../core/events.service');
+    const { createChannel } = await import('../../../core/channels.service');
+    const { startAiVoices, stopAiVoices } = await import('../../../core/ai-voice');
+    const { id: eventId } = createEvent(db, { name: 'Voices', enabled: true });
+    const source = createChannel(db, eventId, { slug: 'source', name: 'Source', enabled: true });
+    createChannel(db, eventId, {
+      slug: 'german',
+      name: 'German',
+      enabled: true,
+      kind: 'ai_voice',
+      aiVoice: { sourceChannelId: source.id, targetLanguage: 'de', voice: null },
+    });
+    await startFakeMedia({ graceMs: GRACE_MS });
+    startAiVoices(db);
+    try {
+      await goLive({ eventId, socketId: 'speaker', channelId: source.id, slug: 'source' });
+      await vi.waitFor(async () => {
+        const [event] = await live();
+        expect(event?.channels.map((channel) => channel.voiceProblem)).toEqual([null, 'no_key']);
+      });
+    } finally {
+      stopAiVoices();
+    }
   });
 
   it('omits an event whose producers have all closed while its room waits out the grace period', async () => {

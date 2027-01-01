@@ -5,6 +5,7 @@ import { getEventById } from '../events.service';
 import { type ChannelTap, channelStatus, isOnline, tapChannel } from '../media';
 import { type Notification, notifications } from '../notifications';
 import { presence } from '../presence';
+import { retryDelay, SLOW_RETRY_MS } from '../provider-retry';
 import type {
   AiTextProvider,
   AiTextProviderId,
@@ -18,9 +19,6 @@ const log = logger('ai-text');
 
 /** Shorter than the time a provider keeps a silent stream open, and longer than a cough. */
 export const SOURCE_GRACE_MS = 10_000;
-const RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000];
-/** For a failure only an admin can end. Trying anyway is how text returns without a visit. */
-const ADMIN_RETRY_MS = 60_000;
 
 export interface Panel {
   eventId: number;
@@ -288,11 +286,11 @@ export class AiTextStreams {
 
   private retryDelay(run: Run, failure: StreamFailure): number {
     if (failure !== 'temporary' && failure !== 'session_limit') {
-      return ADMIN_RETRY_MS;
+      return SLOW_RETRY_MS;
     }
-    const delay = RETRY_DELAYS_MS[Math.min(run.failures, RETRY_DELAYS_MS.length - 1)];
+    const delay = retryDelay(run.failures);
     run.failures += 1;
-    return delay ?? ADMIN_RETRY_MS;
+    return delay;
   }
 
   /** Ends the open stream, if there is one, and keeps the run. */

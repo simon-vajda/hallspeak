@@ -3,7 +3,11 @@ import type { Db } from '../db/client';
 import type { ChannelRow } from '../db/schema';
 import { semverLt } from '../lib/semver';
 import { MIN_MOBILE_VERSION, SERVER_VERSION } from '../version';
-import { findEnabledChannelBySpeakerCode, findOpenChannelBySlug } from './channels.service';
+import {
+  findChannelBySlug,
+  findEnabledChannelBySpeakerCode,
+  findOpenChannelBySlug,
+} from './channels.service';
 import { findEnabledEventByPin } from './events.service';
 import type { PresenceRegistry } from './presence';
 
@@ -12,6 +16,8 @@ export interface SocketAuth {
   pin: string;
   /** The channel this socket may broadcast on, or null for a listener. */
   speakerChannelId: number | null;
+  /** The AI voice channel this socket may look after, which nobody broadcasts on. */
+  controlChannelId: number | null;
   /**
    * The studio page behind this connection, or null for a listener. It identifies a page,
    * never a person: a reload or a duplicated tab is a different studio.
@@ -33,7 +39,7 @@ export type AuthorizeResult = { ok: true; data: SocketAuth } | { ok: false; erro
 
 /**
  * A slug as this session may address it, on its own event. A hidden channel exists only for
- * the studio authorized on it; a studio of any other channel is a guest here.
+ * the studio or control page authorized on it; that of any other channel is a guest here.
  */
 export function findChannelForSession(
   db: Db,
@@ -41,7 +47,8 @@ export function findChannelForSession(
   slug: string,
 ): ChannelRow | undefined {
   const channel = findOpenChannelBySlug(db, auth.eventId, slug);
-  return channel?.hidden && channel.id !== auth.speakerChannelId ? undefined : channel;
+  const own = channel?.id === auth.speakerChannelId || channel?.id === auth.controlChannelId;
+  return channel?.hidden && !own ? undefined : channel;
 }
 
 /**
@@ -56,6 +63,23 @@ export function findChannelForLink(
 ): ChannelRow | undefined {
   const channel = findOpenChannelBySlug(db, eventId, slug);
   return channel?.hidden && channel.speakerCode !== speakerCode ? undefined : channel;
+}
+
+/**
+ * A disabled AI voice channel, for whoever holds its current code and nobody else: its control
+ * page says why the voice is gone and opens again by itself. Every other link to it finds
+ * nothing.
+ */
+export function findDisabledVoice(
+  db: Db,
+  eventId: number,
+  slug: string,
+  speakerCode: string | undefined,
+): ChannelRow | undefined {
+  const channel = findChannelBySlug(db, eventId, slug);
+  const known =
+    channel?.kind === 'ai_voice' && !channel.enabled && channel.speakerCode === speakerCode;
+  return known ? channel : undefined;
 }
 
 /**
@@ -101,7 +125,13 @@ export function authorizeHandshake(
   if (speakerCode === undefined || studioSession === undefined) {
     return {
       ok: true,
-      data: { eventId: event.id, pin: event.pin, speakerChannelId: null, studioSession: null },
+      data: {
+        eventId: event.id,
+        pin: event.pin,
+        speakerChannelId: null,
+        controlChannelId: null,
+        studioSession: null,
+      },
     };
   }
 
@@ -119,12 +149,14 @@ export function authorizeHandshake(
     socketId,
   });
 
+  const isVoice = channel.kind === 'ai_voice';
   return {
     ok: true,
     data: {
       eventId: event.id,
       pin: event.pin,
-      speakerChannelId: channel.id,
+      speakerChannelId: isVoice ? null : channel.id,
+      controlChannelId: isVoice ? channel.id : null,
       studioSession,
     },
   };

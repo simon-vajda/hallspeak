@@ -9,7 +9,7 @@ import { PIN_PATTERN, SLUG_PATTERN } from '@hallspeak/contract/patterns';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { type Context, Hono } from 'hono';
 import { html } from 'hono/html';
-import { findChannelForLink } from '../core/access';
+import { findChannelForLink, findDisabledVoice } from '../core/access';
 import { findEnabledEventByPin } from '../core/events.service';
 import { db } from '../db';
 import { env } from '../env';
@@ -49,6 +49,14 @@ const SPEAKER_LINK_EXPIRED: PageResponse = {
   metadata: {
     title: 'Speaker link expired | Hallspeak',
     description: 'This speaker link is no longer valid. Ask the organiser for a current link.',
+  },
+  status: 403,
+};
+
+const CONTROL_LINK_EXPIRED: PageResponse = {
+  metadata: {
+    title: 'Control link expired | Hallspeak',
+    description: 'This control link is no longer valid. Ask the organiser for a current link.',
   },
   status: 403,
 };
@@ -110,10 +118,20 @@ function metadataForPath(path: string, speakerCode: string | undefined): PageRes
 
     const channel = findChannelForLink(db, event.id, slug, speakerCode);
     if (!channel) {
-      return LINK_NOT_FOUND;
+      const disabled = findDisabledVoice(db, event.id, slug, speakerCode);
+      return disabled
+        ? {
+            metadata: {
+              title: `${disabled.name} is switched off | Hallspeak`,
+              description: `The organiser disabled the ${disabled.name} channel of ${event.name}.`,
+            },
+            status: 403,
+          }
+        : LINK_NOT_FOUND;
     }
+    const isVoice = channel.kind === 'ai_voice';
     if (speakerCode !== undefined && speakerCode !== channel.speakerCode) {
-      return SPEAKER_LINK_EXPIRED;
+      return isVoice ? CONTROL_LINK_EXPIRED : SPEAKER_LINK_EXPIRED;
     }
 
     const title = formatChannelPageTitle(event.name, channel.name);
@@ -123,7 +141,9 @@ function metadataForPath(path: string, speakerCode: string | undefined): PageRes
         description:
           speakerCode === undefined
             ? `Listen to ${event.name} on the ${channel.name} channel.`
-            : `Join as the speaker on the ${channel.name} channel for ${event.name}.`,
+            : isVoice
+              ? `Control the AI voice on the ${channel.name} channel for ${event.name}.`
+              : `Join as the speaker on the ${channel.name} channel for ${event.name}.`,
       },
       status: 200,
     };

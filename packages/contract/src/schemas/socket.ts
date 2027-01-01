@@ -40,6 +40,14 @@ const MediaId = z.string().min(1).max(200);
 export const ChannelJoinPayload = z.object({ slug: SocketSlug });
 
 /**
+ * What a guest is told about an AI voice beyond being on air and muted. Neither the cause of
+ * a failure nor that nobody is listening: the second would be a count.
+ */
+export const GuestVoiceState = z.enum(['starting', 'interrupted']).nullable();
+
+export type GuestVoiceState = z.infer<typeof GuestVoiceState>;
+
+/**
  * What is being broadcast on one channel, read as a whole so its parts cannot disagree.
  *
  * `producerId` is what lets a listener follow a replacement as one message rather than as a
@@ -54,6 +62,8 @@ const BroadcastSnapshot = z.object({
   muted: z.boolean(),
   producerId: MediaId.nullable(),
   incomingProducerId: MediaId.nullable(),
+  /** Absent on an interpreted channel, and from a server that has no AI voices. */
+  voice: GuestVoiceState.optional(),
 });
 
 /**
@@ -246,6 +256,48 @@ export const AiTextUpdate = z.object({
 });
 
 export type AiTextUpdate = z.infer<typeof AiTextUpdate>;
+
+/** What an AI voice is doing, for the people looking after it. The reasons are Hallspeak's own. */
+export const VoiceCondition = z.discriminatedUnion('state', [
+  z.object({
+    state: z.enum([
+      'no_source',
+      'off_air',
+      'voice_muted',
+      'source_muted',
+      'interrupted',
+      'starting',
+      'waiting',
+      'speaking',
+      'ready',
+    ]),
+  }),
+  z.object({
+    state: z.literal('needs_admin'),
+    reason: z.enum(['no_key', 'key_rejected', 'no_credit']),
+  }),
+]);
+
+export type VoiceCondition = z.infer<typeof VoiceCondition>;
+
+/** To every control page of an AI voice channel, on connect and on every change. */
+export const VoiceState = z.object({
+  /** Null once the source channel was deleted. */
+  source: z.object({ name: z.string(), state: z.enum(['off', 'live', 'muted']) }).nullable(),
+  targetLanguage: z.string(),
+  condition: VoiceCondition,
+  /** The operator's own mute, which holds in every condition and while off air. */
+  muted: z.boolean(),
+  /** A duration rather than a start time, anchored at receipt; null while off air. */
+  onAirMs: z.int().nonnegative().nullable(),
+});
+
+export type VoiceState = z.infer<typeof VoiceState>;
+
+/** Strict, because the server reads the channel from the caller's own authorization. */
+export const VoiceMutePayload = z.strictObject({ muted: z.boolean() });
+
+export const VoiceMuteResponse = z.object({});
 
 /**
  * mediasoup's capability, ICE, DTLS and RTP structures cross the wire as validated but

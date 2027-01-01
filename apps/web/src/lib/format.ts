@@ -1,3 +1,7 @@
+import type { components } from '@hallspeak/contract/openapi';
+
+type LiveChannel = components['schemas']['AdminLiveChannel'];
+
 /** The design prints a PIN grouped 3+3; the wire never carries the space. */
 export function formatPin(pin: string) {
   return `${pin.slice(0, 3)} ${pin.slice(3)}`;
@@ -21,6 +25,13 @@ export function formatElapsed(ms: number) {
 /** `1 channel` / `2 channels`, for copy that counts something. */
 export function plural(n: number, noun: string) {
   return `${n} ${noun}${n === 1 ? '' : 's'}`;
+}
+
+const NAMES = new Intl.ListFormat('en-GB', { type: 'conjunction' });
+
+/** `German and Polish`, `German, Polish and Slovak`. */
+export function formatNames(names: readonly string[]) {
+  return NAMES.format(names);
 }
 
 /** The dash is the whole message when the poll cannot answer; a screen reader needs the words. */
@@ -65,10 +76,12 @@ export function eventStatusLabel(event: {
  * the live payload does not mention, which is idle — but only once the payload can be believed.
  */
 export type ChannelBroadcast =
-  { state: 'withheld' } | { state: 'offline' } | { state: 'on-air'; listeners: number };
+  | { state: 'withheld' }
+  | { state: 'offline' }
+  | ({ state: 'on-air' } & Pick<LiveChannel, 'listeners' | 'muted' | 'voiceProblem'>);
 
 export function channelBroadcast(
-  live: { online: boolean; listeners: number } | undefined,
+  live: Omit<LiveChannel, 'channelId' | 'slug'> | undefined,
   liveKnown: boolean,
 ): ChannelBroadcast {
   if (!liveKnown) {
@@ -78,5 +91,6 @@ export function channelBroadcast(
     return { state: 'offline' };
   }
 
-  return { state: 'on-air', listeners: live.listeners };
+  const { listeners, muted, voiceProblem } = live;
+  return { state: 'on-air', listeners, muted, voiceProblem };
 }

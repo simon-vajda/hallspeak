@@ -1,6 +1,6 @@
 import * as routes from '@hallspeak/contract/routes';
 import { OpenAPIHono } from '@hono/zod-openapi';
-import { findChannelForLink } from '../../core/access';
+import { findChannelForLink, findDisabledVoice } from '../../core/access';
 import { listGuestChannels } from '../../core/channels.service';
 import { findEnabledEventByPin } from '../../core/events.service';
 import { db } from '../../db';
@@ -50,9 +50,12 @@ export const publicEventRoutes = app
     }
 
     const channel = findChannelForLink(db, event.id, slug, speakerCode);
-    // Before the code, so a valid code on a disabled channel still 404s.
+    // Before the code, so a valid code on a disabled interpreted channel still 404s.
     if (!channel) {
-      return c.json(NOT_FOUND, 404);
+      const disabled = findDisabledVoice(db, event.id, slug, speakerCode);
+      return disabled
+        ? c.json({ code: 'channel_disabled', message: `${disabled.name} is switched off` }, 403)
+        : c.json(NOT_FOUND, 404);
     }
 
     if (speakerCode !== undefined && speakerCode !== channel.speakerCode) {

@@ -1,6 +1,6 @@
 import type { Db } from '../../db/client';
+import { aiTextKey } from '../ai-settings';
 import { aiTextProviders } from './registry';
-import { aiTextKey } from './settings';
 import { AiTextStreams, type Panel } from './streams';
 
 let streams: AiTextStreams | null = null;

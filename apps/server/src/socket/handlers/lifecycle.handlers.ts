@@ -6,6 +6,7 @@ import type {
   ListenerHistoryPoint,
   ReportCategory,
   StudioSettings,
+  VoiceState,
 } from '@hallspeak/contract/socket';
 import type { SocketAuth } from '../../core/access';
 import { setAiTextPanel } from '../../core/ai-text';
@@ -19,9 +20,11 @@ import { reports } from '../../core/reports';
 import type { Db } from '../../db/client';
 import { logger } from '../../lib/log';
 import { channelRoom, eventRoom } from '../lib/rooms';
+import { guestStatus } from '../lib/status';
 import { broadcastStudioSettings } from './ai-text.handlers';
 import { broadcastHandoverState } from './handover.handlers';
 import { type ReportsSocket, sendInitialReports } from './reports.handlers';
+import { broadcastVoiceState, broadcastVoiceStates, broadcastVoiceWords } from './voice.handlers';
 
 const log = logger('socket');
 
@@ -37,6 +40,8 @@ export interface LifecycleServer {
     emit(event: 'studio:settings', payload: StudioSettings): unknown;
     emit(event: 'ai-text:status', payload: AiTextStatus): unknown;
     emit(event: 'ai-text:text', payload: AiTextUpdate): unknown;
+    emit(event: 'voice:state', payload: VoiceState): unknown;
+    emit(event: 'voice:text', payload: AiTextUpdate): unknown;
     emit(event: 'channel:listeners', payload: { slug: string; count: number }): unknown;
     emit(
       event: 'channel:reports',
@@ -134,17 +139,25 @@ function emitStatus(
  */
 export function applyNotification(io: LifecycleServer, db: Db, notification: Notification): void {
   switch (notification.type) {
-    case 'producer-opened':
-      emitStatus(io, db, notification.channelId, eventRoom(notification.eventId), {
-        slug: notification.slug,
-        ...media.channelStatus(notification.eventId, notification.channelId),
+    case 'producer-opened': {
+      const { eventId, channelId, slug } = notification;
+      emitStatus(io, db, channelId, eventRoom(eventId), {
+        slug,
+        ...guestStatus(eventId, channelId),
       });
+      // No claim is taken on an AI voice channel, so this is where its pages gain an audience.
+      if (isAiVoice(db, channelId)) {
+        for (const page of presence.studios(channelId)) {
+          seedAudience(db, io, eventId, channelId, page.socketId);
+        }
+      }
       return;
+    }
 
     case 'producer-closed':
       emitStatus(io, db, notification.channelId, eventRoom(notification.eventId), {
         slug: notification.slug,
-        ...media.channelStatus(notification.eventId, notification.channelId),
+        ...guestStatus(notification.eventId, notification.channelId),
         reason: notification.reason,
       });
       return;
@@ -153,7 +166,7 @@ export function applyNotification(io: LifecycleServer, db: Db, notification: Not
     case 'producer-resumed':
       emitStatus(io, db, notification.channelId, channelRoom(notification.channelId), {
         slug: notification.slug,
-        ...media.channelStatus(notification.eventId, notification.channelId),
+        ...guestStatus(notification.eventId, notification.channelId),
       });
       return;
 
@@ -163,7 +176,7 @@ export function applyNotification(io: LifecycleServer, db: Db, notification: Not
      */
     case 'visibility-changed': {
       const { eventId, channelId, slug, hidden } = notification;
-      const status = media.channelStatus(eventId, channelId);
+      const status = guestStatus(eventId, channelId);
       if (!status.online) {
         return;
       }
@@ -182,31 +195,22 @@ export function applyNotification(io: LifecycleServer, db: Db, notification: Not
      * guest is in that room, so a room-scoped emit would hand all n of them a number that
      * is the speaker's alone. `io.to(socketId)` reaches one socket because Socket.IO puts
      * every socket in a room named after its own id. A channel nobody is speaking on has
-     * nobody to tell.
+     * nobody to tell. An AI voice channel has no holder, and tells every control page.
      */
     case 'listeners-changed': {
-      const holder = presence.holder(notification.channelId);
-      if (holder === undefined) {
-        return;
+      const { channelId, slug, count } = notification;
+      for (const socketId of audienceReaders(db, channelId)) {
+        io.to(socketId).emit('channel:listeners', { slug, count });
       }
-      io.to(holder).emit('channel:listeners', {
-        slug: notification.slug,
-        count: notification.count,
-      });
       return;
     }
 
-    /** Addressed to the claim holder for the reason `listeners-changed` is: see above. */
+    /** Addressed like `listeners-changed`, and for the same reason: see above. */
     case 'reports-changed': {
-      const holder = presence.holder(notification.channelId);
-      if (holder === undefined) {
-        return;
+      const { channelId, slug, rows, soundsGood } = notification;
+      for (const socketId of audienceReaders(db, channelId)) {
+        io.to(socketId).emit('channel:reports', { slug, rows, soundsGood });
       }
-      io.to(holder).emit('channel:reports', {
-        slug: notification.slug,
-        rows: notification.rows,
-        soundsGood: notification.soundsGood,
-      });
       return;
     }
 
@@ -218,7 +222,7 @@ export function applyNotification(io: LifecycleServer, db: Db, notification: Not
     case 'claim-changed': {
       const { eventId, channelId, socketId } = notification;
       if (socketId !== null) {
-        seedClaimAudience(db, io, eventId, channelId, socketId);
+        seedAudience(db, io, eventId, channelId, socketId);
       }
       broadcastHandoverState(db, io, channelId);
       return;
@@ -231,6 +235,24 @@ export function applyNotification(io: LifecycleServer, db: Db, notification: Not
 
     case 'channels-changed':
       broadcastStudioSettings(db, io, notification.eventId);
+      broadcastVoiceStates(db, io, notification.eventId);
+      return;
+
+    case 'voice-changed': {
+      const { eventId, channelId, forGuests } = notification;
+      broadcastVoiceState(db, io, channelId);
+      const slug = getChannelById(db, channelId)?.slug;
+      if (forGuests && slug !== undefined) {
+        emitStatus(io, db, channelId, channelRoom(channelId), {
+          slug,
+          ...guestStatus(eventId, channelId),
+        });
+      }
+      return;
+    }
+
+    case 'voice-words':
+      broadcastVoiceWords(io, notification.channelId, notification.update);
       return;
 
     /** Addressed to one studio, never to a room: guests are in the channel's room too. */
@@ -243,6 +265,8 @@ export function applyNotification(io: LifecycleServer, db: Db, notification: Not
       return;
 
     case 'ai-text-key-changed':
+    case 'ai-voice-key-changed':
+    case 'voice-demand-changed':
       return;
 
     case 'peer-evicted': {
@@ -266,6 +290,19 @@ export function applyNotification(io: LifecycleServer, db: Db, notification: Not
       return;
     }
   }
+}
+
+function isAiVoice(db: Db, channelId: number): boolean {
+  return getChannelById(db, channelId)?.kind === 'ai_voice';
+}
+
+/** The sockets that may know how many listen and what they report. */
+function audienceReaders(db: Db, channelId: number): string[] {
+  const holder = presence.holder(channelId);
+  if (holder !== undefined) {
+    return [holder];
+  }
+  return isAiVoice(db, channelId) ? presence.studios(channelId).map((page) => page.socketId) : [];
 }
 
 /**
@@ -327,15 +364,16 @@ export function sendInitialListenerHistory(
 }
 
 /**
- * What a studio is owed the moment the channel's claim becomes its own. Also called at
- * connection time for a studio that already holds the claim: the rebind is published from
- * inside the handshake, before Socket.IO has put the socket in a room of its own name, so
- * that notification reaches nobody.
+ * What a studio is owed the moment the channel's claim becomes its own, and a control page
+ * whenever its voice goes on air. Also called at connection time for a control page, and for a
+ * studio that already holds the claim: the rebind is published from inside the handshake,
+ * before Socket.IO has put the socket in a room of its own name, so that notification reaches
+ * nobody.
  *
  * One try each. Sharing a block would let a failed count suppress the tally, and a studio
  * that never hears one withholds its panel for the life of the connection.
  */
-export function seedClaimAudience(
+export function seedAudience(
   db: Db,
   io: LifecycleServer,
   eventId: number,

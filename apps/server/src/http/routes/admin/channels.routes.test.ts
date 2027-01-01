@@ -1,5 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createChannel } from '../../../core/channels.service';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createChannel, updateChannel } from '../../../core/channels.service';
 import { createEvent } from '../../../core/events.service';
 import type { Db } from '../../../db/client';
 import { type ApiRequest, createTestApi } from '../../../testing/api';
@@ -97,6 +97,57 @@ describe('PATCH /admin/channels/{id} hidden and AI text', () => {
   });
 });
 
+describe('AI voice channels', () => {
+  const post = (path: string, body: unknown) =>
+    request(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  it('creates one, answers with its setup and never lets the kind change', async () => {
+    const source = seedChannel('original');
+    const aiVoice = { sourceChannelId: source.id, targetLanguage: 'de', voice: 'Kore' };
+
+    const created = await post(`/admin/events/${source.eventId}/channels`, {
+      slug: 'german',
+      name: 'German',
+      kind: 'ai_voice',
+      aiVoice,
+    });
+    const body = (await created.json()) as { id: number };
+
+    expect(created.status).toBe(201);
+    expect(body).toMatchObject({ kind: 'ai_voice', aiVoice, aiText: null });
+    expect((await patch(`/admin/channels/${body.id}`, { kind: 'interpreted' })).status).toBe(400);
+  });
+
+  it('edits the voice and answers with a missing source after its deletion', async () => {
+    const source = seedChannel('original');
+    const german = createChannel(db, source.eventId, {
+      slug: 'german',
+      name: 'German',
+      kind: 'ai_voice',
+      aiVoice: { sourceChannelId: source.id, targetLanguage: 'de', voice: 'Kore' },
+    });
+
+    const edited = await patch(`/admin/channels/${german.id}`, {
+      aiVoice: { sourceChannelId: source.id, targetLanguage: 'pl', voice: null },
+    });
+    expect(await edited.json()).toMatchObject({
+      aiVoice: { sourceChannelId: source.id, targetLanguage: 'pl', voice: null },
+    });
+
+    await request(`/admin/channels/${source.id}`, { method: 'DELETE' });
+    const event = (await (await request(`/admin/events/${source.eventId}`)).json()) as {
+      channels: object[];
+    };
+    expect(event.channels).toMatchObject([
+      { kind: 'ai_voice', aiVoice: { sourceChannelId: null, targetLanguage: 'pl', voice: null } },
+    ]);
+  });
+});
+
 describe('POST /admin/channels/{id}/regenerate-speaker-code', () => {
   it('replaces the code, invalidating the old one immediately', async () => {
     const channel = seedChannel('french');
@@ -109,6 +160,58 @@ describe('POST /admin/channels/{id}/regenerate-speaker-code', () => {
     expect(res.status).toBe(200);
     expect(body.speakerCode).toMatch(/^[A-Za-z0-9_-]{32}$/);
     expect(body.speakerCode).not.toBe(channel.speakerCode);
+  });
+
+  it('ends an interpreted broadcast, and leaves an AI voice on air without its old pages', async () => {
+    const { isOnline } = await import('../../../core/media');
+    const { goLive, startFakeMedia } = await import('../../../core/media/testing');
+    const { startAiVoices, stopAiVoices } = await import('../../../core/ai-voice');
+    const { notifications } = await import('../../../core/notifications');
+    const { presence } = await import('../../../core/presence');
+    const source = seedChannel('regenerated-source');
+    updateChannel(db, source.id, { enabled: true });
+    const voice = createChannel(db, source.eventId, {
+      slug: 'regenerated-voice',
+      name: 'Voice',
+      enabled: true,
+      kind: 'ai_voice',
+      aiVoice: { sourceChannelId: source.id, targetLanguage: 'de', voice: null },
+    });
+    const { eventId } = source;
+    const evicted: string[] = [];
+    const unsubscribe = notifications.subscribe((fact) => {
+      if (fact.type === 'peer-evicted') {
+        evicted.push(fact.socketId);
+      }
+    });
+    const stopMedia = await startFakeMedia();
+    startAiVoices(db);
+    const regenerate = (id: number) =>
+      request(`/admin/channels/${id}/regenerate-speaker-code`, { method: 'POST' });
+    try {
+      await goLive({ eventId, socketId: 'speaker', channelId: source.id, slug: source.slug });
+      await vi.waitFor(() => expect(isOnline(eventId, voice.id)).toBe(true));
+      presence.registerStudio({
+        eventId,
+        channelId: voice.id,
+        sessionId: 'control-page',
+        socketId: 'control',
+      });
+
+      await regenerate(voice.id);
+      expect(evicted).toEqual(['control']);
+      expect(isOnline(eventId, voice.id)).toBe(true);
+
+      await regenerate(source.id);
+      expect(evicted).toEqual(['control', 'speaker']);
+      expect(isOnline(eventId, source.id)).toBe(false);
+    } finally {
+      unsubscribe();
+      stopAiVoices();
+      await stopMedia();
+      presence.release('control');
+      presence.release('speaker');
+    }
   });
 
   it('answers 404 for an unknown channel', async () => {

@@ -3,12 +3,43 @@ import type { QueryClient } from '@tanstack/react-query';
 import { $api, fetchClient } from '@/api/client';
 
 type AiSettings = components['schemas']['AiSettings'];
-type KeyCheck = components['schemas']['AiTextKeyCheck']['result'];
+type KeyCheck = components['schemas']['AiKeyCheck']['result'];
 
-export const PROVIDER_NAMES = { soniox: 'Soniox' } as const satisfies Record<
-  AiSettings['aiText']['provider'],
-  string
->;
+export type AiFeature = keyof AiSettings;
+
+export const AI_FEATURES = {
+  aiText: {
+    title: 'AI text',
+    provider: 'Soniox',
+    intro:
+      'Interpreters read what the speaker just said, in the original and in their own language. Guests never see it. Works with a Soniox key.',
+    keys: { label: 'Soniox Console', href: 'https://console.soniox.com' },
+    keyNote: null,
+    rejected: 'AI text will not run until it is replaced.',
+    charges: {
+      title: 'What Soniox charges for',
+      text: 'Time, not words: pauses in the speech count too. Translation runs only while a source channel is on air and unmuted, and an interpreter is on air with the AI text panel on.',
+      prices: { label: 'Soniox prices', href: 'https://soniox.com/pricing' },
+    },
+    receives: 'What Soniox receives',
+  },
+  aiVoice: {
+    title: 'AI voice',
+    provider: 'Gemini',
+    intro:
+      'Guests listen in a language that has no interpreter. An AI voice speaks it for them. Works with a Gemini key.',
+    keys: { label: 'Google AI Studio', href: 'https://aistudio.google.com/apikey' },
+    keyNote:
+      'Use a key from a project with billing enabled. On the free tier, Google uses what is sent to improve its products.',
+    rejected: 'AI voices stay interrupted until it is replaced.',
+    charges: {
+      title: 'What Google charges for',
+      text: 'The time each AI voice channel is in use, however many guests listen. Nothing while nobody listens, or while the voice or its source is muted.',
+      prices: { label: 'Gemini API prices', href: 'https://ai.google.dev/gemini-api/docs/pricing' },
+    },
+    receives: 'What Google receives',
+  },
+} as const satisfies Record<AiFeature, unknown>;
 
 export const aiSettingsQueryOptions = () => $api.queryOptions('get', '/admin/ai-settings');
 
@@ -16,10 +47,12 @@ export const aiSettingsQueryOptions = () => $api.queryOptions('get', '/admin/ai-
  * Asked again whenever the page opens, so an answer never outlives it, and once per saved key,
  * so the answer to the previous key is never shown for the next one.
  */
-export const keyCheckQueryOptions = (keySavedAt: number | null) => ({
-  queryKey: ['ai-text-key-check', keySavedAt],
+export const keyCheckQueryOptions = (feature: AiFeature, keySavedAt: number | null) => ({
+  queryKey: ['ai-key-check', feature, keySavedAt],
   queryFn: async () => {
-    const { data, error } = await fetchClient.POST('/admin/ai-settings/ai-text/check');
+    const { data, error } = await (feature === 'aiText'
+      ? fetchClient.POST('/admin/ai-settings/ai-text/check')
+      : fetchClient.POST('/admin/ai-settings/ai-voice/check'));
     if (!data) {
       throw error;
     }
@@ -33,6 +66,26 @@ export const keyCheckQueryOptions = (keySavedAt: number | null) => ({
 
 export function storeAiSettings(queryClient: QueryClient, settings: AiSettings): void {
   queryClient.setQueryData(aiSettingsQueryOptions().queryKey, settings);
+}
+
+export async function saveAiKey(feature: AiFeature, apiKey: string): Promise<AiSettings> {
+  const { data, error } = await (feature === 'aiText'
+    ? fetchClient.PUT('/admin/ai-settings/ai-text', { body: { provider: 'soniox', apiKey } })
+    : fetchClient.PUT('/admin/ai-settings/ai-voice', { body: { provider: 'gemini', apiKey } }));
+  if (!data) {
+    throw error;
+  }
+  return data;
+}
+
+export async function removeAiKey(feature: AiFeature): Promise<AiSettings> {
+  const { data, error } = await (feature === 'aiText'
+    ? fetchClient.DELETE('/admin/ai-settings/ai-text')
+    : fetchClient.DELETE('/admin/ai-settings/ai-voice'));
+  if (!data) {
+    throw error;
+  }
+  return data;
 }
 
 export type KeyPanel =
@@ -66,9 +119,10 @@ const CHECKED_AT = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '
 
 export function keyStatusCopy(
   status: 'checking' | KeyCheck,
-  provider: string,
+  feature: AiFeature,
   times: { savedAt: number; checkedAt: number; now: number },
 ): { title: string; note: string } {
+  const { provider, rejected } = AI_FEATURES[feature];
   switch (status) {
     case 'checking':
       return {
@@ -88,13 +142,34 @@ export function keyStatusCopy(
     case 'rejected':
       return {
         title: `${provider} rejected this key`,
-        note: 'AI text will not run until it is replaced.',
+        note: rejected,
       };
     case 'unchecked':
       return {
         title: 'Could not check this key',
         note: `${provider} did not answer. The key is saved and unchanged.`,
       };
+  }
+}
+
+/** What the card says about itself, or null while nobody knows whether the key works. */
+export function featureChip(
+  keySavedAt: number | null,
+  check: { pending: boolean; result: KeyCheck | undefined },
+): { ready: boolean; label: string } | null {
+  if (keySavedAt === null) {
+    return { ready: false, label: 'Not set up' };
+  }
+  if (check.pending) {
+    return null;
+  }
+  switch (check.result) {
+    case 'accepted':
+      return { ready: true, label: 'Ready to use' };
+    case 'rejected':
+      return { ready: false, label: 'Not running' };
+    default:
+      return null;
   }
 }
 

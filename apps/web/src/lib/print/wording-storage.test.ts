@@ -52,6 +52,14 @@ describe('stored wording', () => {
 });
 
 describe('parseStoredWording', () => {
+  it('loads wording saved before there was a mark, and keeps a mark saved since', () => {
+    const before = parseStoredWording('{"general":{"headline":"Kept"},"channels":{}}');
+    expect(before.general).toEqual({ headline: 'Kept' });
+
+    const since = changeWording(before, { channel: null, field: 'aiMark', value: 'MI-hang' });
+    expect(reload(since).general).toEqual({ headline: 'Kept', aiMark: 'MI-hang' });
+  });
+
   it.each([null, '{', '[]', '"text"', 'null', '{"general":[],"channels":3}'])(
     'reads %s as nothing saved',
     (raw) => {

@@ -1,12 +1,11 @@
 import type { components } from '@hallspeak/contract/openapi';
 import { LIVENESS_UNKNOWN } from '@/lib/admin-live-warning';
-import { type ChannelBroadcast, plural } from '@/lib/format';
+import { type ChannelBroadcast, formatNames, plural } from '@/lib/format';
 
 type AdminChannel = components['schemas']['AdminChannel'];
 type SetupChannel = Pick<AdminChannel, 'id' | 'name' | 'aiText'>;
 
 const LANGUAGES = new Intl.DisplayNames(['en'], { type: 'language' });
-const NAMES = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 
 /** A code the browser has no name for is shown as it is. */
 export function languageName(code: string): string {
@@ -39,7 +38,7 @@ export function dependentNames(channels: readonly SetupChannel[], sourceId: numb
 }
 
 export function aiTextSourceLabel(dependents: string[]): string {
-  return `AI text source for ${NAMES.format(dependents)}`;
+  return `AI text source for ${formatNames(dependents)}`;
 }
 
 /** Null without a setup, or when its source has just been deleted. */
@@ -59,7 +58,7 @@ export function sourceWarning(dependents: string[], action: 'disable' | 'delete'
     return null;
   }
   const one = dependents.length === 1;
-  const users = `${NAMES.format(dependents)} ${one ? 'takes its' : 'take their'} AI text from this channel.`;
+  const users = `${formatNames(dependents)} ${one ? 'takes its' : 'take their'} AI text from this channel.`;
   if (action === 'disable') {
     return `${users} ${one ? 'Its' : 'Their'} text stops until it is enabled again.`;
   }
@@ -77,7 +76,7 @@ export function aiTextAvailability(input: {
   hidden: boolean;
   /** Undefined while the settings are not known. */
   hasKey: boolean | undefined;
-  otherChannels: number;
+  sources: number;
 }): AiTextAvailability {
   if (input.hidden) {
     return 'hidden';
@@ -88,7 +87,7 @@ export function aiTextAvailability(input: {
   if (!input.hasKey) {
     return 'no_key';
   }
-  return input.otherChannels === 0 ? 'no_source' : 'ready';
+  return input.sources === 0 ? 'no_source' : 'ready';
 }
 
 /** Said before saving, about guests who are listening now. Null when nobody is affected. */
@@ -100,6 +99,10 @@ export function hidingWarning(broadcast: ChannelBroadcast): string | null {
     return null;
   }
   const { listeners } = broadcast;
-  const guests = listeners === 1 ? 'guest' : plural(listeners, 'guest');
-  return `Saving stops the audio for the ${guests} listening now. The interpreter stays on air.`;
+  return `Saving stops the audio for the ${listeningNow(listeners)}. The interpreter stays on air.`;
+}
+
+/** `guest listening now` or `4 guests listening now`, for the middle of a sentence. */
+export function listeningNow(guests: number): string {
+  return `${guests === 1 ? 'guest' : plural(guests, 'guest')} listening now`;
 }

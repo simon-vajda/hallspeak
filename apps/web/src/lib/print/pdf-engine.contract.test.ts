@@ -38,7 +38,12 @@ const ADDRESS = 'listen.example.org';
 const TEXTS = originalTexts({
   name: 'Sunday Service',
   description: 'Everyone is welcome to stay for coffee afterwards.',
-  channels: ['English', 'Українська'].map((name) => ({ name, enabled: true, hidden: false })),
+  channels: ['English', 'Українська'].map((name) => ({
+    name,
+    enabled: true,
+    hidden: false,
+    kind: 'interpreted' as const,
+  })),
 });
 
 async function print(template: PrintTemplate, texts: PrintTexts) {
@@ -121,7 +126,7 @@ describe.each(PRINT_TEMPLATES)('the %s', (template) => {
 
   it.each([
     ['two languages', TEXTS],
-    ['one language', { ...TEXTS, languages: ['English'] }],
+    ['one language', { ...TEXTS, languages: [{ name: 'English', aiVoice: false }] }],
     [
       'the longest event the server accepts',
       { ...TEXTS, eventName: 'Long name '.repeat(12), description: 'Long text '.repeat(200) },
@@ -160,13 +165,17 @@ describe('the printed text', () => {
     'loses nothing on the %s at any size a list shrinks to',
     async (template) => {
       for (let count = 2; count <= 9; count += 1) {
-        const languages = Array.from({ length: count }, (_, i) => `Français ${i}`);
+        const languages = Array.from({ length: count }, (_, i) => ({
+          name: `Français ${i}`,
+          aiVoice: i % 2 === 1,
+        }));
         const { data, fitted } = await print(template, {
           ...TEXTS,
           eventName: 'Name '.repeat(24),
           languages,
         });
-        const listed = fitted.languages?.rows.flat().map(({ name }) => name) ?? [];
+        const listed =
+          fitted.languages?.rows.flat().map(({ name, mark }) => name + (mark?.text ?? '')) ?? [];
         const text = bare(await read(data));
 
         expect(listed.length).toBeGreaterThan(1);

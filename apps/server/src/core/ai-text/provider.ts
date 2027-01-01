@@ -1,4 +1,4 @@
-import type { AiTextKeyCheck, AiTextProviderId as ProviderId } from '@hallspeak/contract/schemas';
+import type { AiKeyCheck, AiTextProviderId as ProviderId } from '@hallspeak/contract/schemas';
 import type { AiTextUpdate } from '@hallspeak/contract/socket';
 import type { z } from 'zod';
 import type { OpusPacket } from '../media/tap';
@@ -6,7 +6,7 @@ import type { OpusPacket } from '../media/tap';
 export type AiTextProviderId = z.infer<typeof ProviderId>;
 
 /** `unchecked` means the provider gave no answer, which says nothing about the key. */
-export type KeyCheck = z.infer<typeof AiTextKeyCheck>['result'];
+export type KeyCheck = z.infer<typeof AiKeyCheck>['result'];
 
 /**
  * Why a stream ended by itself.

@@ -4,6 +4,7 @@ export type {
   AiTextStatus,
   AiTextUpdate,
   ChannelStatus,
+  GuestVoiceState,
   HandoverHolder,
   HandoverRole,
   HandoverState,
@@ -12,6 +13,8 @@ export type {
   ReportResolution,
   ReportRow,
   StudioSettings,
+  VoiceCondition,
+  VoiceState,
 } from '../schemas/socket';
 export { LISTENER_HISTORY_WINDOW_MS } from '../schemas/socket';
 export * from './contract';

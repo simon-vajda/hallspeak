@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SocketAuth } from '../../core/access';
+import { saveAiTextKey, startAiSettings } from '../../core/ai-settings';
 import { startAiText, stopAiText } from '../../core/ai-text';
 import type { TextStreamOptions } from '../../core/ai-text/provider';
-import { saveAiTextKey, startAiSettings } from '../../core/ai-text/settings';
 import { createChannel, updateChannel } from '../../core/channels.service';
 import { createEvent } from '../../core/events.service';
 import { handover } from '../../core/handover';
@@ -87,8 +87,19 @@ beforeEach(async () => {
     enabled: true,
     aiText: { sourceChannelId: sourceId, targetLanguage: 'en' },
   }).id;
-  listener = { eventId, pin: event.pin, speakerChannelId: null, studioSession: null };
-  interpreter = { ...listener, speakerChannelId: englishId, studioSession: STUDIO };
+  listener = {
+    eventId,
+    pin: event.pin,
+    speakerChannelId: null,
+    controlChannelId: null,
+    studioSession: null,
+  };
+  interpreter = {
+    ...listener,
+    speakerChannelId: englishId,
+    controlChannelId: null,
+    studioSession: STUDIO,
+  };
 
   for (const id of [STUDIO, COLLEAGUE]) {
     presence.registerStudio({ eventId, channelId: englishId, sessionId: id, socketId: id });
