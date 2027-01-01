@@ -1,6 +1,14 @@
 import { type Href, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import {
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  type ViewInstance,
+} from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -32,7 +40,7 @@ export function HeaderMenu({ shareHref }: { shareHref?: Href }) {
   const router = useRouter();
   const colors = useColors();
   const { width: windowWidth } = useWindowDimensions();
-  const trigger = useRef<View>(null);
+  const trigger = useRef<ViewInstance>(null);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
 
   const items: Item[] = [

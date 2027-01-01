@@ -38,7 +38,7 @@ const SHARE_OPTIONS =
     ? FULL_SCREEN_DIALOG_OPTIONS
     : { ...SHEET_OPTIONS, sheetAllowedDetents: [1] };
 
-export const unstable_settings = { initialRouteName: 'index' };
+export const unstable_settings = { anchor: 'index' };
 
 function Navigator() {
   const { scheme, colors } = useTheme();
