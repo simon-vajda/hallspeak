@@ -1,6 +1,7 @@
 import { consumerPlan, mayAttachConsumerTrack } from '@hallspeak/client-core/media';
 import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 import { logError } from '@/lib/log';
+import { isPlaybackAborted } from './playback-aborted';
 import { isSuperseded } from './superseded';
 import type { useMedia } from './use-media';
 
@@ -72,9 +73,11 @@ export function useChannelAudio({
         return;
       }
       element.srcObject = new MediaStream([track]);
-      void element
-        .play()
-        .catch((cause) => logError('media: could not start audio playback', cause));
+      void element.play().catch((cause) => {
+        if (!isPlaybackAborted(cause)) {
+          logError('media: could not start audio playback', cause);
+        }
+      });
     };
 
     const report = (requestedSlug: string, cause: unknown) => {
