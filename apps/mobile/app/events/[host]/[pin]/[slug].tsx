@@ -1,8 +1,8 @@
 import { AI_VOICE_NOTE, showListenRings } from '@hallspeak/client-core/channel';
 import { useQuery } from '@tanstack/react-query';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect } from 'react';
+import { BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { channelQueryOptions } from '@/api/queries';
 import { systemControls } from '@/audio/now-playing';
@@ -52,6 +52,24 @@ export default function ChannelScreen() {
   const host = route?.host ?? '';
   const pin = route?.pin ?? '';
   const slug = route?.slug ?? '';
+
+  // A channel opened from a link or a scan has no Event screen beneath it, so Android's own
+  // pop would land on Home.
+  useFocusEffect(
+    useCallback(() => {
+      if (host === '') {
+        return;
+      }
+
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        router.dismissTo(eventHref(host, pin));
+
+        return true;
+      });
+
+      return () => subscription.remove();
+    }, [router, host, pin]),
+  );
 
   const gate = useServerGate();
 

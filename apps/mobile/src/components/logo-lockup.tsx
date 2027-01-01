@@ -14,7 +14,9 @@ export function LogoLockup() {
   return (
     <View style={styles.lockup}>
       <Image source={logoMark} style={styles.mark} accessible={false} />
-      <Text style={[styles.wordmark, { color: colors.foreground }]}>Hallspeak</Text>
+      <Text maxFontSizeMultiplier={1.6} style={[styles.wordmark, { color: colors.foreground }]}>
+        Hallspeak
+      </Text>
     </View>
   );
 }
