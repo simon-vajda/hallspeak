@@ -35,7 +35,7 @@ export function ScreenHeader({
 }) {
   const colors = useColors();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const insets = useSafeAreaInsets({ cornerAdaptation: 'vertical' });
 
   const back = (
     <Pressable

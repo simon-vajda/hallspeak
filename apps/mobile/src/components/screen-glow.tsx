@@ -1,4 +1,4 @@
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useColors } from '@/theme/provider';
 
@@ -19,6 +19,7 @@ const WASHES: Record<'home', Wash[]> = {
 
 export function ScreenGlow({ variant }: { variant: keyof typeof WASHES }) {
   const colors = useColors();
+  const { width, height } = useWindowDimensions();
 
   if (Platform.OS !== 'ios') {
     return null;
@@ -26,7 +27,9 @@ export function ScreenGlow({ variant }: { variant: keyof typeof WASHES }) {
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Svg width="100%" height="100%">
+      {/* react-native-svg keeps the size percentages first resolved to, so a resize needs a
+          new instance. */}
+      <Svg key={`${width}x${height}`} width="100%" height="100%">
         <Defs>
           {WASHES[variant].map((wash, index) => (
             <RadialGradient

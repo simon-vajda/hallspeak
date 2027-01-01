@@ -1,8 +1,8 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
 import { useIsFocused, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { AppState, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GlassSurface } from '@/components/glass-surface';
 import { Icon } from '@/components/icon';
@@ -39,7 +39,7 @@ const TORCH_SIZE = 56;
 export default function ScannerScreen() {
   const router = useRouter();
   const focused = useIsFocused();
-  const [status, request] = useCameraPermissions();
+  const [status, request, refresh] = useCameraPermissions();
   const [state, setState] = useState(INITIAL_SCAN_STATE);
   const [torch, setTorch] = useState(false);
   // A GlassView sizes to its content and ignores flex, so the pill beside the torch is given
@@ -48,6 +48,16 @@ export default function ScannerScreen() {
 
   const permission = cameraPermission(status);
   const torchWidth = showsTorch(permission) ? TORCH_SIZE : 0;
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') {
+        void refresh();
+      }
+    });
+
+    return () => subscription.remove();
+  }, [refresh]);
 
   const onScanned = useCallback(
     ({ data }: { data: string }) => {
@@ -87,7 +97,7 @@ export default function ScannerScreen() {
 
       <ScanReticle />
 
-      <SafeAreaView style={styles.chrome}>
+      <SafeAreaView cornerAdaptation="vertical" style={styles.chrome}>
         <View style={styles.topRow}>
           <ChromeButton label="Close" icon="close" onPress={() => router.back()} />
           <Text style={styles.screenTitle}>Scan to listen</Text>
